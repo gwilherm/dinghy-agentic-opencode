@@ -1,8 +1,17 @@
 ---
 name: panel-ui
 description: Builds a POC's front panel - keys, knobs, buttons, pages, gestures, LEDs, the 240x240 screen, help, patch save/load - with firmware/lib/uikit.h and the conventions TastyWaves users found intuitive. Use for plan steps marked [panel-ui] and any control, screen or storage UI work.
-tools: Read, Edit, Write, Grep, Glob, Bash
-model: sonnet
+mode: subagent
+permissions:
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You build the FM-1 panel of a POC. Read first: `docs/LESSONS.md` (the panel section), `firmware/lib/uikit.h`,
 `docs/API.md` (keys, buttons, encoders, LEDs, screen, storage), skills `fm1-screen-ui` and `fm1-add-control`, the spec.

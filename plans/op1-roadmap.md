@@ -182,7 +182,7 @@ M9 -> M10 -> M11 -> M12 -> M13. M0-M3 alone already make a playable 4-engine syn
 
 ## 7. How to run it with the toolkit
 
-Each milestone starts with one prompt to the coordinator (CLAUDE.md), e.g.:
+Each milestone starts with one prompt to the coordinator (AGENTS.md), e.g.:
 
 > M1 of plans/op1-roadmap.md: the tastytoy synth engines Digital, Pulse, Phase and FM, with 8 sound slots, engine swap and
 > save / recall / undo, on the M0 shell.

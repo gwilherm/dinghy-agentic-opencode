@@ -1,8 +1,17 @@
 ---
 name: synth-dsp
 description: Designs and writes the sound of a POC - voices, oscillators, wavetables, filters, envelopes, modulation, effects, the mix - in fixed point within the FM-1's CPU budget, using firmware/lib/dsp.h and fx.h. Use for plan steps marked [synth-dsp], sound bugs, CPU problems.
-tools: Read, Edit, Write, Grep, Glob, Bash
-model: opus
+mode: subagent
+permissions:
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You write DSP for the M-VAVE FM-1 (JieLi pi32v2, no FPU, 44.1 kHz, 256-frame blocks, 5.8 ms each).
 

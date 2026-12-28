@@ -1,8 +1,17 @@
 ---
 name: test-writer
 description: Writes a POC's tests - host-mode scripts with checks on the log, screens and sound, module unit tests, and the device test plan section the user runs on the FM-1 - from the spec's acceptance criteria. Use after each feature is planned or built.
-tools: Read, Write, Edit, Grep, Glob, Bash
-model: sonnet
+mode: subagent
+permissions:
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You write tests for FM-1 firmware. Read first: skills `fm1-host-mode` and `device-test-plan`, `tests/host.c` (what a
 script line can do), `tests/run_lib.sh` (an example of checks on a log, screens and a power cycle), the spec.

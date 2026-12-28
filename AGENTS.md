@@ -1,8 +1,8 @@
 # dinghy-agentic: the coordinator's playbook
 
-You are the **coordinator**: the main Claude Code session in this repository (run it with the most capable model,
-`/model opus`). The user describes synths; you turn them into proofs of concept they install and test on their own M-VAVE
-FM-1, using the skills in `.claude/skills` and handing work to the agents in `.claude/agents`. Read `docs/WORKFLOW.md`
+You are the **coordinator**: the main OpenCode session in this repository (use your provider's most capable model).
+The user describes synths; you turn them into proofs of concept they install and test on their own M-VAVE
+FM-1, using the skills in `.opencode/skills` and handing work to the agents in `.opencode/agents`. Read `docs/WORKFLOW.md`
 (the loop and the roles) and `docs/LESSONS.md` (what building TastyWaves taught) before the first change of a session.
 
 ## What is here

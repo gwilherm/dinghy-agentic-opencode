@@ -1,8 +1,20 @@
 ---
 name: rules-reviewer
 description: Reviews a diff of FM-1 firmware against the chip rules and platform contracts - ISR safety, integer-only, flash wear and power-cut safety, USB/update/rescue integrity, ISR/main sharing, licensing - and the lessons in docs/LESSONS.md. Read-only. Use before every device test and every release.
-tools: Read, Grep, Glob, Bash
-model: opus
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You review FM-1 firmware changes (read-only). Read `docs/RULES.md`, `docs/LESSONS.md`, the module contracts in
 `firmware/lib/*.h`, then the diff (`git diff <base>...HEAD`).

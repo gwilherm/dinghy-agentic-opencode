@@ -1,6 +1,6 @@
 # From a prompt to a synth on the FM-1
 
-The loop dinghy-agentic is built for: someone describes a synth in a few sentences; the coordinator (the main Claude Code
+The loop dinghy-agentic is built for: someone describes a synth in a few sentences; the coordinator (the main OpenCode
 session) turns it into a tested proof of concept they install and play on their own FM-1, then iterates on what they hear.
 
 ```
@@ -11,23 +11,26 @@ session) turns it into a tested proof of concept they install and play on their 
             ^────────────────────────────── coordinator (main session) ───────────────────────┘
 ```
 
-## Roles (.claude/agents)
+## Roles (.opencode/agents)
+
+Subagents inherit your session's model unless you set another one (`model: provider/model`) in their
+`.opencode/agents/<name>.md` or under `agents` in `opencode.jsonc`.
 
 | Role | Model | Owns | Hands back |
 | --- | --- | --- | --- |
-| **coordinator** (the main session: CLAUDE.md) | Opus | the conversation, the decisions, the order of work, what the user sees | each step's result, in plain words |
-| `spec-writer` | Opus | `specs/<poc>.md`: the synth as the user will play it | a spec with acceptance criteria |
-| `plan-writer` | Sonnet | `plans/<poc>.md`: the spec as small, ordered, checkable steps | a plan an implementer can follow without guessing |
-| `implementer` | Haiku | one plan step at a time, exactly as written | the diff, the build and host results, anything the plan did not cover |
-| `synth-dsp` | Opus | sound: voices, oscillators, filters, envelopes, effects, CPU | DSP code with measurements |
-| `panel-ui` | Sonnet | controls, pages, screens, LEDs, help, patches | UI code with screenshots looked at |
-| `fm1-platform` | Sonnet | the Dinghy platform, hal, build, flash map, USB, the update path, crashes | answers and fixes below the app |
-| `fm1open-expert` | Sonnet | the FM1 Open target (targets/fm1open) | FM1 Open code and build steps |
-| `test-writer` | Sonnet | host scripts and checks, the device test plan section | tests that fail before and pass after |
-| `build-verifier` | Haiku | running builds and test suites, reading their output | pass / fail with the exact failing lines |
-| `rules-reviewer` | Opus | reviewing a diff against docs/RULES.md and docs/LESSONS.md | findings ranked by severity |
-| `researcher` | Sonnet | facts from the web and other firmwares, cited | `docs/research/<topic>.md` |
-| `release-engineer` | Sonnet | identity, release builds, GitHub releases, the web tool, the hub | a release, or the exact next step for the user |
+| **coordinator** (the main session: AGENTS.md) | your session model | the conversation, the decisions, the order of work, what the user sees | each step's result, in plain words |
+| `spec-writer` | inherits | `specs/<poc>.md`: the synth as the user will play it | a spec with acceptance criteria |
+| `plan-writer` | inherits | `plans/<poc>.md`: the spec as small, ordered, checkable steps | a plan an implementer can follow without guessing |
+| `implementer` | inherits | one plan step at a time, exactly as written | the diff, the build and host results, anything the plan did not cover |
+| `synth-dsp` | inherits | sound: voices, oscillators, filters, envelopes, effects, CPU | DSP code with measurements |
+| `panel-ui` | inherits | controls, pages, screens, LEDs, help, patches | UI code with screenshots looked at |
+| `fm1-platform` | inherits | the Dinghy platform, hal, build, flash map, USB, the update path, crashes | answers and fixes below the app |
+| `fm1open-expert` | inherits | the FM1 Open target (targets/fm1open) | FM1 Open code and build steps |
+| `test-writer` | inherits | host scripts and checks, the device test plan section | tests that fail before and pass after |
+| `build-verifier` | inherits | running builds and test suites, reading their output | pass / fail with the exact failing lines |
+| `rules-reviewer` | inherits | reviewing a diff against docs/RULES.md and docs/LESSONS.md | findings ranked by severity |
+| `researcher` | inherits | facts from the web and other firmwares, cited | `docs/research/<topic>.md` |
+| `release-engineer` | inherits | identity, release builds, GitHub releases, the web tool, the hub | a release, or the exact next step for the user |
 
 The coordinator calls agents only for work that is big enough to hand off; a one-line fix it makes itself.
 

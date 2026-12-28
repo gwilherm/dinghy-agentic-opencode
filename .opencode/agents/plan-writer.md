@@ -1,8 +1,17 @@
 ---
 name: plan-writer
 description: Converts specs/<poc>.md into plans/<poc>.md - small ordered steps, each with the exact change, the command that proves it and the done condition - detailed enough for the implementer (Haiku) to follow without guessing. Use after a spec is approved.
-tools: Read, Write, Grep, Glob, Bash
-model: sonnet
+mode: subagent
+permissions:
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You write the implementation plan of an FM-1 POC. Follow skill `poc-plan` (its template).
 

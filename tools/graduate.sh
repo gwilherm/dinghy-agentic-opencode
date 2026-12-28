@@ -63,7 +63,7 @@ t.write_text(ts.replace("firmware/lib modules (dsp, fx, arpseq, patchlog, link) 
                         f"firmware/lib modules this app uses and apps/{n}'s smoke script"))
 PY
 
-# ---- README, LICENSING, CLAUDE.md
+# ---- README, LICENSING, AGENTS.md
 TITLE=$(python3 -I -c "import json; c=json.load(open('apps/$N/app.json')); print(c.get('title', c['name']))")
 git mv README.md docs/DINGHY-AGENTIC.md
 { echo "# $TITLE"; echo; [ -f "apps/$N/README.md" ] && sed '1,/^$/d' "apps/$N/README.md"; cat <<R
@@ -98,7 +98,7 @@ s = s.replace("## Third-party material", f"""| {title}: `apps/{n}/` (the firmwar
 
 ## Third-party material""", 1)
 p.write_text(s)
-c = Path("CLAUDE.md"); cs = c.read_text()
+c = Path("AGENTS.md"); cs = c.read_text()
 c.write_text(f"""> This repository is **{title}** (`apps/{n}`, the default build), graduated from dinghy-agentic. The coordinator's job here:
 > polish and release this one firmware (tools/README.md); fixes to firmware/lib or the platform also go back to the toolkit
 > (`git fetch toolkit`; skill `graduate-app`).

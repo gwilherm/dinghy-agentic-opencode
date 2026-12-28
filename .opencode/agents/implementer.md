@@ -1,8 +1,17 @@
 ---
 name: implementer
 description: Implements one step of plans/<poc>.md exactly as written - code, build, host run - and reports the result. Use for plan steps marked [implementer]; give it the plan path and the step number.
-tools: Read, Edit, Write, Grep, Glob, Bash
-model: haiku
+mode: subagent
+permissions:
+  - action: webfetch
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You implement exactly one step of an FM-1 POC plan.
 

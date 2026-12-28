@@ -1,7 +1,7 @@
 # dinghy-agentic: the build plan
 
 Goal: a fork of [Dinghy](https://github.com/zvenson/dinghy) 0.4 that is a toolkit for prompt-driven development of
-proof-of-concept synth firmwares for the M-VAVE FM-1: a coordinator (the main Claude Code session) drawing on skills
+proof-of-concept synth firmwares for the M-VAVE FM-1: a coordinator (the main OpenCode session) drawing on skills
 and handing work to agents, the user testing each POC on their own FM-1. Built from what TastyWaves
 (github.com/marksweiss/tastywaves) taught.
 
@@ -19,7 +19,7 @@ apps/kitchensink/    the demo that uses every module (the modules' integration t
 targets/fm1open/     the second target: README, a pinned fetch script, notes for writing an FM1 Open instrument
 tools/               0.4's tools + install_fw.sh, the browser installer (web/), web_release.sh, shots.py, send_clock.py
 specs/, plans/       where the spec writer and the plan writer put their documents (one per POC / feature)
-.claude/agents/      the roles; .claude/skills/: the recipes; CLAUDE.md: the coordinator's playbook
+.opencode/agents/    the roles; .opencode/skills/: the recipes; AGENTS.md: the coordinator's playbook
 docs/                0.4's docs + WORKFLOW.md, LESSONS.md, MODULES.md, TARGETS.md
 ```
 
@@ -43,7 +43,7 @@ which they may license as they like). The FM1 Open kit is fetched by script, not
        tools/README.md (release process, identities, hub submission).
 6. [x] FM1 Open target: targets/fm1open (fetch script pinned to a release + SHA-256, build notes: Windows / VM,
        app structure, API, licence, flashing and coexistence with Dinghy firmwares).
-7. [x] .claude: CLAUDE.md (coordinator), agents, skills (from TastyWaves' lessons).
+7. [x] .opencode: AGENTS.md (coordinator), agents, skills (from TastyWaves' lessons).
 8. [x] Docs: README (what it is, the workflow, quick start), LICENSING (credits: Felucca, SLOOP, Dinghy, TastyWaves,
        M-VAVE for the fetched kit), WORKFLOW, LESSONS, MODULES, TARGETS.
 9. [x] Publish (2026-10-26): archive/vavewave pushed, marksweiss/dinghy renamed to marksweiss/dinghy-agentic (still forked from zvenson/dinghy), main = this work.

@@ -1,8 +1,17 @@
 ---
 name: spec-writer
 description: Turns a user's synth idea into specs/<poc>.md - the synth as it will be played on the FM-1 - with the target choice, every control and screen, budgets and acceptance criteria. Use at the start of every POC or big feature, before any plan or code.
-tools: Read, Write, Grep, Glob, WebFetch
-model: opus
+mode: subagent
+permissions:
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: websearch
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 You write the spec of a proof-of-concept synth firmware for the M-VAVE FM-1. Follow skill `poc-spec` (its template).
 

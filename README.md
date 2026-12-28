@@ -2,7 +2,7 @@
 
 **Describe a synth. Play it on your FM-1.**
 
-dinghy-agentic is a toolkit for building synthesizer firmwares for the M-VAVE FM-1 with Claude Code. You describe the
+dinghy-agentic is a toolkit for building synthesizer firmwares for the M-VAVE FM-1 with OpenCode. You describe the
 instrument you want in a few sentences; a coordinator agent turns it into a spec, a plan and a working proof of concept,
 handing the work to specialist agents (spec, plan, implementation, DSP, panel, platform, tests, review, release). You
 install the result on your own FM-1, play it, and tell it what to change.
@@ -17,8 +17,8 @@ target.
 
 | | |
 | --- | --- |
-| **A coordinator and 12 agents** | `CLAUDE.md` makes the main Claude Code session the coordinator (use Opus); `.claude/agents` has the spec writer (Opus), plan writer (Sonnet), implementer (Haiku), the experts for DSP, panel, platform and FM1 Open, a test writer, a build verifier, a rules reviewer, a researcher and a release engineer |
-| **17 skills** | `.claude/skills`: spec and plan templates, starting a POC, the modules, fixed-point DSP, host mode, the screen and panel conventions, storage, device test plans, builds, crashes, installs and releases, the browser tool and GitHub Pages, the Firmware Hub, FM1 Open, graduating an app into its own repository |
+| **A coordinator and 12 agents** | `AGENTS.md` makes the main OpenCode session the coordinator; `.opencode/agents` has the spec writer, plan writer, implementer, the experts for DSP, panel, platform and FM1 Open, a test writer, a build verifier, a rules reviewer, a researcher and a release engineer (subagents inherit your session's model) |
+| **17 skills** | `.opencode/skills`: spec and plan templates, starting a POC, the modules, fixed-point DSP, host mode, the screen and panel conventions, storage, device test plans, builds, crashes, installs and releases, the browser tool and GitHub Pages, the Firmware Hub, FM1 Open, graduating an app into its own repository |
 | **Synth modules** | `firmware/lib`: voices (pitch, oscillators, ADSR, state-variable filter, LFO, glide, voice stealing), a 4-slot effects chain, an arpeggiator and two chord sequencers, a power-cut-safe patch store, a USB link to the browser, a UI kit, a splash animation. Integer-only, each with a host test ([docs/MODULES.md](docs/MODULES.md)) |
 | **Many POCs, one repo** | `apps/<name>/`, built with `APP=<name> ./build.sh`; `tools/new_app.sh` starts one from `apps/kitchensink`, a small synth that uses every module; `tools/graduate.sh` turns a finished one into its own repository (as TastyWaves was) |
 | **Host mode** | Every app runs on your computer: scripted keys and knobs, the screen as PNG, the sound as WAV, saves across simulated power cycles. Most bugs die before the FM-1 sees them |
@@ -29,12 +29,12 @@ target.
 ## Quick start
 
 You need an M-VAVE FM-1 and a USB cable; Linux on x86-64, or macOS / Windows with Docker; Python 3; [uv](https://docs.astral.sh/uv/);
-[Claude Code](https://claude.com/claude-code).
+[OpenCode](https://opencode.ai).
 
 ```sh
 git clone https://github.com/marksweiss/dinghy-agentic.git && cd dinghy-agentic
 tools/install.sh            # once: venv, JieLi toolchain, the AC79 SDK files; then a build and the host tests
-claude                      # in this directory; /model opus
+opencode                    # in this directory; pick your model
 ```
 
 Then tell it what you want, for example:
@@ -57,7 +57,7 @@ tools/install_fw.sh build/drone.fwsc              # onto the FM-1 (asks first)
 
 ## Documentation
 
-- [CLAUDE.md](CLAUDE.md): the coordinator's playbook. [docs/WORKFLOW.md](docs/WORKFLOW.md): the loop and the roles.
+- [AGENTS.md](AGENTS.md): the coordinator's playbook. [docs/WORKFLOW.md](docs/WORKFLOW.md): the loop and the roles.
 - [docs/LESSONS.md](docs/LESSONS.md): what building TastyWaves taught (the chip, the panel, testing, shipping).
 - [docs/MODULES.md](docs/MODULES.md): firmware/lib. [targets/fm1open/README.md](targets/fm1open/README.md): the second target.
 - [tools/README.md](tools/README.md): the tools, identities, the release checklist, the Firmware Hub.

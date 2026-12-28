@@ -13,7 +13,7 @@ the toolkit instead; a listed firmware should graduate (the hub follows one repo
    lineage stays visible), then one commit that keeps `apps/<name>`, the firmware/lib modules its source #includes and their
    tests, its specs / plans; removes the other apps, the FM1 Open target and the toolkit's plan; makes `<name>` the default
    build (`./build.sh`, `tests/run_host.sh`, `tools/install_fw.sh`); writes a README (the app's README + build and credits;
-   the toolkit's README moves to `docs/DINGHY-AGENTIC.md`), a LICENSING row to fill in, a note at the top of CLAUDE.md; adds
+   the toolkit's README moves to `docs/DINGHY-AGENTIC.md`), a LICENSING row to fill in, a note at the top of AGENTS.md; adds
    the remote `toolkit`. Nothing is pushed.
 3. In the new folder: `tools/install.sh` (its own .venv), `./build.sh`, `sh tests/run_lib.sh`, the app's host scripts; read
    the README and LICENSING row and fill in the author and description.
