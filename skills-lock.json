@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "skills": {
+    "agents-md": {
+      "source": "registry:getsentry/agents-md",
+      "commit_sha": "5a64b36c62d042d3981b7937d9d6ca7bd1753b9a",
+      "digest": "sha256:58a5ca428d36de60f236c86cd8fba5801bc15964a420f47d64e9aabfb8a34425",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "ast-grep": {
+      "source": "registry:ast-grep/ast-grep",
+      "commit_sha": "9cacc8a849a5cedf4230a8add4b4b35514b7e839",
+      "digest": "sha256:2bfdafe431ea19219faeea8891734f52f9cad23d324d226bbb75bbb2b3c80177",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "ast-grep-outline": {
+      "source": "registry:ast-grep/ast-grep-outline",
+      "commit_sha": "efe301fd62fdc52fbcab93aa2ac11229718bf437",
+      "digest": "sha256:eb0d598702fc0b04b0ab3e12310d9dcae06473c47df45098677aef257cdc2ceb",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "clean-code": {
+      "source": "registry:wondelai/clean-code",
+      "commit_sha": "326b3801223ad277ae7082ff85435ba1d36e1903",
+      "digest": "sha256:7745fce7c7c5f3e50f16f611f877f42bc0a563f1e561f20c00dc264278c83bd2",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "conventional-branch": {
+      "source": "registry:github/conventional-branch",
+      "commit_sha": "e986f49695491311df2774030ebe11efabd0fb77",
+      "digest": "sha256:dbd018ed7b5510bf3a4124c8773a75ec2f7de85402e7f671104fbf1cfe89b75c",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "conventional-commit": {
+      "source": "registry:github/conventional-commit",
+      "commit_sha": "e986f49695491311df2774030ebe11efabd0fb77",
+      "digest": "sha256:92cd5f238079b71ac33f5b5991fa54992b44fba3bb2f06988ad1979c29db1255",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "refactor": {
+      "source": "registry:github/refactor",
+      "commit_sha": "e986f49695491311df2774030ebe11efabd0fb77",
+      "digest": "sha256:7f8eda3e032ed3c2b239c20905b8c78daa968a3f9387f0109638062b963a0ebb",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "skillmd-src-szuX5c": {
+      "source": "github:klh/skills/skills/klh-cli-speed-tools#main",
+      "digest": "sha256:aef82375e540be508aa3bdf56d668900c53a474b3d02274c0ab030228a1aa819",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    },
+    "solid": {
+      "source": "registry:ramziddin/solid",
+      "commit_sha": "d9bc7ba94984b09e246bb63b534fc09b080552a2",
+      "digest": "sha256:e9845c2709273269d4eb8ac6917594f0db39ed774b4f26ff55d1c2e6ff8cd628",
+      "agents": [
+        "codex"
+      ],
+      "mode": {
+        "codex": "canonical"
+      }
+    }
+  }
+}
