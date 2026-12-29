@@ -299,10 +299,17 @@ static void lesson_pic(const void *p)
     }
 }
 
+static void edu_status(const char *left)
+{
+    cv_begin(240, 14, C_BLACK);
+    cv_text(4, 0, &FONT_S, left, UI_ACC);
+    cv_blit(0, UI_Y_LINEA);
+}
+
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, menu_sel = 0, help_ret = PG_MENU;
-    uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, t_status = ~0u, g;
+    uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, g;
     uint8_t held_key[27];
     int32_t e;
     char drawn_title[24] = "", drawn_status[24] = "";
@@ -413,7 +420,6 @@ static void app_main(void)
             drawn_top = ~0u;
             drawn_pic = ~0u;
             drawn_held = ~0u;
-            t_status = ~0u;
             drawn_title[0] = 0;
             drawn_status[0] = 0;
         }
@@ -489,12 +495,9 @@ static void app_main(void)
                 else ui_cat(d, "READY");
             } else if (page == PG_FREE) ui_cat(left, "FREE PLAY");
             else ui_cat(left, "HELP");
-            if (t_status == ~0u || !ui_eq(left, drawn_status) || fm1_ms - t_status >= 250u) {
-                uint32_t nv = 0;
-                for (k = 0; k < NV; k++) if (vx[k].env.st != DSP_ENV_IDLE) nv++;
-                ui_status(UI_Y_LINEA, left, nv, NV, dsp_cpu_now / 10u, 0);
+            if (!ui_eq(left, drawn_status)) {
+                edu_status(left);
                 ui_copy(drawn_status, left, sizeof drawn_status);
-                t_status = fm1_ms;
             }
         }
 
