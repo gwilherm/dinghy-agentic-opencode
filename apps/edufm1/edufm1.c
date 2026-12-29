@@ -30,6 +30,8 @@
 #define VOICE_REL 75u
 #define VOICE_AMP_SHIFT 17u
 #define VOICE_TRI_SHIFT 2u
+#define EDU_OCT_MIN (-2)
+#define EDU_OCT_MAX 2
 
 /* ---- voices (ISR) */
 typedef struct { uint32_t ph1, ph2, age; dsp_env_t env; dsp_svf_t f; uint8_t note, gate; } voice_t;
@@ -168,7 +170,7 @@ static void demo_step(void)
 
 /* ---- lesson state and progress (main loop) */
 static le_ctx_t eng;
-static uint8_t best[5], done, save_pending, wrong_shown;
+static uint8_t best[5], done, save_pending, wrong_shown, oct_dirty;
 
 static void edu_handle_events(void)
 {
@@ -202,6 +204,64 @@ enum { PG_MENU, PG_LESSON, PG_FREE, PG_HELP };
 
 static const uint8_t KEY_X[27] = {8,17,22,31,36,45,50,64,73,78,87,92,106,115,120,129,134,143,148,162,171,176,185,190,204,213,218};
 static const uint8_t KEY_BLACK[27] = {0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0};
+static const char *const PC_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+static void chord_name(const uint8_t *held, char *out, uint32_t n)
+{
+    uint16_t mask = 0;
+    uint32_t i, r, count = 0;
+    for (i = 0; i < 128u; i++)
+        if (held[i]) mask |= (uint16_t)(1u << (i % 12u));
+    for (i = 0; i < 12u; i++)
+        if (mask & (1u << i)) count++;
+    if (count == 3u) {
+        for (r = 0; r < 12u; r++) {
+            uint16_t maj = (uint16_t)((1u << r) | (1u << ((r + 4u) % 12u)) | (1u << ((r + 7u) % 12u)));
+            uint16_t min = (uint16_t)((1u << r) | (1u << ((r + 3u) % 12u)) | (1u << ((r + 7u) % 12u)));
+            if (mask == maj || mask == min) {
+                char *d = out;
+                ui_copy(out, PC_NAME[r], n);
+                while (*d) d++;
+                ui_cat(d, mask == maj ? " MAJOR" : " MINOR");
+                return;
+            }
+        }
+    }
+    ui_copy(out, "---", n);
+}
+
+static void free_notes_text(const uint8_t *held, char *out, uint32_t n)
+{
+    uint32_t i, used = 0, any = 0;
+    for (i = 0; i < 128u; i++) {
+        const char *nm;
+        uint32_t l = 0;
+        if (!held[i]) continue;
+        nm = PC_NAME[i % 12u];
+        while (nm[l]) l++;
+        if (used + (any ? 2u : 0u) + l + 1u > n) break;
+        if (any) {
+            out[used++] = ' ';
+            out[used++] = ' ';
+        }
+        while (*nm) out[used++] = *nm++;
+        any = 1;
+    }
+    if (!any) ui_copy(out, "---", n);
+    else out[used] = 0;
+}
+
+static void free_release_all(uint8_t *held_key, uint8_t *ext_held, uint8_t *held_note)
+{
+    uint32_t i;
+    for (i = 0; i < 128u; i++)
+        if (held_note[i]) dsp_ring_put(&ev, i << 8);
+    for (i = 0; i < 27u; i++) held_key[i] = 0;
+    for (i = 0; i < 128u; i++) {
+        ext_held[i] = 0;
+        held_note[i] = 0;
+    }
+}
 
 static void draw_keyboard(int32_t y, uint32_t held_bits)
 {
@@ -219,6 +279,14 @@ static void draw_menu_header(void)
     cv_begin(240, UI_KNOB_H, C_BLACK);
     cv_text(12, 6, &FONT_M, "EDUFM-1", UI_ACC);
     cv_text(228 - text_w(&FONT_S, "THEORY & EAR"), 10, &FONT_S, "THEORY & EAR", UI_GRAY);
+    cv_blit(0, 0);
+}
+
+static void draw_free_header(const char *chord)
+{
+    cv_begin(240, UI_KNOB_H, C_BLACK);
+    cv_text((240 - text_w(&FONT_L, chord)) / 2, 2, &FONT_L, chord,
+            ui_eq(chord, "---") ? UI_DIM : UI_ACC);
     cv_blit(0, 0);
 }
 
@@ -299,6 +367,24 @@ static void lesson_pic(const void *p)
     }
 }
 
+typedef struct {
+    const uint8_t *held_note;
+    const char *notes;
+    int8_t oct;
+} free_ctx_t;
+
+static void free_pic(const void *p)
+{
+    const free_ctx_t *c = p;
+    const char *line = ui_eq(c->notes, "---") ? "PLAY THE KEYS" : c->notes;
+    uint16_t col = ui_eq(c->notes, "---") ? UI_GRAY : UI_TXT;
+    uint32_t k, held_bits = 0, base = (uint32_t)(53 + 12 * (int32_t)c->oct);
+    cv_text((240 - text_w(&FONT_S, line)) / 2, 4, &FONT_S, line, col);
+    for (k = 0; k < 27u; k++)
+        if (c->held_note[base + k]) held_bits |= 1u << k;
+    draw_keyboard(36, held_bits);
+}
+
 static void edu_status(const char *left)
 {
     cv_begin(240, 14, C_BLACK);
@@ -310,12 +396,16 @@ static void app_main(void)
 {
     uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, menu_sel = 0, help_ret = PG_MENU;
     uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, g;
-    uint8_t held_key[27];
+    uint8_t held_key[27], ext_held[128], held_note[128], free_dirty = 1;
+    int8_t oct = 0;
     int32_t e;
     char drawn_title[24] = "", drawn_status[24] = "";
+    char drawn_chord[16] = "", last_chord[16] = "", last_notes[29] = "";
+    char free_chord[16] = "---", free_notes[29] = "---";
     ui_gesture_t g_home = {0};
 
     for (k = 0; k < 27u; k++) held_key[k] = 0;
+    for (k = 0; k < 128u; k++) ext_held[k] = held_note[k] = 0;
 #ifdef DINGHY_HOST
     if (getenv("DINGHY_SPLASH"))
 #endif
@@ -324,32 +414,72 @@ static void app_main(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
     for (;;) {
-        uint32_t keys, down, up, b, rel, base = 53u, held_bits = 0;
+        uint32_t keys, down, up, b, rel, base, held_bits = 0;
+        uint8_t st, d1, d2;
         platform_poll();
         keys = fm1_in.notes;
         down = keys & ~prev_keys;
         up = prev_keys & ~keys;
         prev_keys = keys;
+        base = (uint32_t)(53 + 12 * (page == PG_FREE ? (int32_t)oct : 0));
         for (k = 0; k < 27u; k++) {
             if ((down >> k) & 1u) {
                 uint8_t note = (uint8_t)(base + k);
                 held_key[k] = note;
-                dsp_ring_put(&ev, 1u << 16 | (uint32_t)note << 8 | 100u);
-                if (page == PG_LESSON) {
-                    le_key(&eng, note, 1u);
-                    edu_handle_events();
+                if (page == PG_FREE) {
+                    if (!held_note[note])
+                        dsp_ring_put(&ev, 1u << 16 | (uint32_t)note << 8 | 100u);
+                    held_note[note] = 1;
+                    free_dirty = 1;
+                } else {
+                    dsp_ring_put(&ev, 1u << 16 | (uint32_t)note << 8 | 100u);
+                    if (page == PG_LESSON) {
+                        le_key(&eng, note, 1u);
+                        edu_handle_events();
+                    }
                 }
             }
             if (((up >> k) & 1u) && held_key[k]) {
                 uint8_t note = held_key[k];
-                dsp_ring_put(&ev, (uint32_t)note << 8);
                 held_key[k] = 0;
-                if (page == PG_LESSON) {
-                    le_key(&eng, note, 0);
-                    edu_handle_events();
+                if (page == PG_FREE) {
+                    if (!ext_held[note]) {
+                        dsp_ring_put(&ev, (uint32_t)note << 8);
+                        held_note[note] = 0;
+                    }
+                    free_dirty = 1;
+                } else {
+                    dsp_ring_put(&ev, (uint32_t)note << 8);
+                    if (page == PG_LESSON) {
+                        le_key(&eng, note, 0);
+                        edu_handle_events();
+                    }
                 }
             }
             if (held_key[k]) held_bits |= 1u << k;
+        }
+        while (midi_get(&st, &d1, &d2)) {
+            uint8_t kind = st & 0xF0u;
+            if (page != PG_FREE) continue;
+            if (kind == 0x90u && d2) {
+                if (!held_note[d1])
+                    dsp_ring_put(&ev, 1u << 16 | (uint32_t)d1 << 8 | d2);
+                ext_held[d1] = 1;
+                held_note[d1] = 1;
+                free_dirty = 1;
+            } else if (kind == 0x80u || (kind == 0x90u && d2 == 0u)) {
+                if (ext_held[d1]) {
+                    uint8_t still = 0;
+                    for (k = 0; k < 27u; k++)
+                        if (held_key[k] == d1) still = 1;
+                    ext_held[d1] = 0;
+                    if (!still) {
+                        held_note[d1] = 0;
+                        dsp_ring_put(&ev, (uint32_t)d1 << 8);
+                    }
+                    free_dirty = 1;
+                }
+            }
         }
 
         b = fm1_input_edges(&rel);
@@ -357,11 +487,19 @@ static void app_main(void)
         if (g == UI_G_TAP) {
             if (page == PG_HELP) page = help_ret;
             else {
+                if (page == PG_FREE) {
+                    free_release_all(held_key, ext_held, held_note);
+                    free_dirty = 1;
+                }
                 if (page == PG_LESSON || page == PG_FREE) demo_cancel();
                 page = PG_MENU;
             }
         } else if (g == UI_G_HOLD && page != PG_HELP) {
             help_ret = page;
+            if (page == PG_FREE) {
+                free_release_all(held_key, ext_held, held_note);
+                free_dirty = 1;
+            }
             if (page == PG_LESSON || page == PG_FREE) demo_cancel();
             page = PG_HELP;
         }
@@ -375,8 +513,9 @@ static void app_main(void)
                     edu_handle_events();
                 } else page = PG_FREE;
             } else if (page == PG_LESSON) {
-                uint8_t st = eng.state;
-                if (st == LE_ST_CARD || st == LE_ST_QUESTION || st == LE_ST_FEEDBACK || st == LE_ST_RESULT) {
+                uint8_t st_lesson = eng.state;
+                if (st_lesson == LE_ST_CARD || st_lesson == LE_ST_QUESTION || st_lesson == LE_ST_FEEDBACK ||
+                    st_lesson == LE_ST_RESULT) {
                     le_sel(&eng);
                     edu_handle_events();
                     if (eng.state == LE_ST_IDLE) {
@@ -409,10 +548,29 @@ static void app_main(void)
             }
         }
 
+        if (page == PG_FREE) {
+            uint8_t moved = 0;
+            if ((b & (1u << BTN_OCT_DOWN)) && oct > EDU_OCT_MIN) {
+                oct--;
+                moved = 1;
+            }
+            if ((b & (1u << BTN_OCT_UP)) && oct < EDU_OCT_MAX) {
+                oct++;
+                moved = 1;
+            }
+            if (moved) {
+                free_release_all(held_key, ext_held, held_note);
+                free_dirty = 1;
+                oct_dirty = 1;
+            }
+        }
+
         demo_step();
 
         for (k = 0; k < 27u; k++) fm1_led_key(KEY_LED(k), held_key[k] != 0);
         fm1_led_key(BTN_PLAY, demo.playing != 0);
+        fm1_led_key(BTN_OCT_DOWN, page == PG_FREE && oct < 0);
+        fm1_led_key(BTN_OCT_UP, page == PG_FREE && oct > 0);
 
         if (page != last_page) {
             lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -422,6 +580,23 @@ static void app_main(void)
             drawn_held = ~0u;
             drawn_title[0] = 0;
             drawn_status[0] = 0;
+            drawn_chord[0] = 0;
+            if (page == PG_FREE) free_dirty = 1;
+        }
+
+        if (page == PG_FREE && free_dirty) {
+            chord_name(held_note, free_chord, sizeof free_chord);
+            free_notes_text(held_note, free_notes, sizeof free_notes);
+            if (!ui_eq(free_chord, last_chord)) {
+                EDU_LOG("EDU free chord %s\n", free_chord);
+                ui_copy(last_chord, free_chord, sizeof last_chord);
+            }
+            if (!ui_eq(free_notes, last_notes)) {
+                EDU_LOG("EDU free notes %s chord %s\n", free_notes, free_chord);
+                ui_copy(last_notes, free_notes, sizeof last_notes);
+            }
+            free_dirty = 0;
+            drawn_pic = ~0u;
         }
 
         if (page == PG_MENU) {
@@ -444,6 +619,12 @@ static void app_main(void)
                     } else ui_knob(k, "", "", 0, 0);
                 }
                 drawn_top = tk;
+            }
+        } else if (page == PG_FREE) {
+            if (drawn_top != 3u || !ui_eq(free_chord, drawn_chord)) {
+                draw_free_header(free_chord);
+                drawn_top = 3u;
+                ui_copy(drawn_chord, free_chord, sizeof drawn_chord);
             }
         } else if (drawn_top != 2u) {
             lcd_fill(0, 0, 240, UI_KNOB_H, C_BLACK);
@@ -477,6 +658,15 @@ static void app_main(void)
                 drawn_pic = pk;
                 if (kb) drawn_held = held_bits;
             }
+        } else if (page == PG_FREE) {
+            if (drawn_pic != 3u) {
+                free_ctx_t c;
+                c.held_note = held_note;
+                c.notes = free_notes;
+                c.oct = oct;
+                ui_pic(UI_Y_BODY, UI_BODY_H, free_pic, &c);
+                drawn_pic = 3u;
+            }
         }
 
         {
@@ -493,8 +683,10 @@ static void app_main(void)
                     ui_cat(d, "/5");
                 } else if (eng.state == LE_ST_RESULT) ui_cat(d, "DONE");
                 else ui_cat(d, "READY");
-            } else if (page == PG_FREE) ui_cat(left, "FREE PLAY");
-            else ui_cat(left, "HELP");
+            } else if (page == PG_FREE) {
+                d = ui_cat(d, "FREE PLAY OCT ");
+                d = ui_num(d, (int32_t)oct);
+            } else ui_cat(left, "HELP");
             if (!ui_eq(left, drawn_status)) {
                 edu_status(left);
                 ui_copy(drawn_status, left, sizeof drawn_status);

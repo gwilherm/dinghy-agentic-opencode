@@ -1,0 +1,29 @@
+# EduFM-1 plan step 6: free-play keyboard, note names, chord detector and MIDI.
+100 enc 0 5
+160 btn 3
+240 shot empty
+300 keys 0x4880
+360 shot c-major
+420 keys 0
+480 keys 0x890
+540 shot a-minor
+600 keys 0
+660 keys 0x84800
+720 shot c-major-inv
+780 keys 0
+840 keys 0x80
+900 shot single
+960 keys 0
+1020 keys 0x380
+1080 shot no-chord
+1140 keys 0
+1200 keys 0x4800
+1260 midi 0x90 60 100
+1320 shot midi-c-major
+1380 midi 0x80 60 0
+1440 keys 0
+1500 btn 1
+1560 shot oct-up
+1620 btn 8
+1680 shot home
+1740 end
