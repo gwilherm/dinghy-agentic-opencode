@@ -69,7 +69,7 @@ static const char *const l2_c1_lines[] = {
 static const char *const l2_c2_lines[] = {
     "P8 = TWELVE SEMITONES.",
     "P5 = SEVEN.  P4 = FIVE.",
-    "M3 = FOUR.  m3 = THREE.",
+    "MAJ3 = FOUR.  MIN3 = THREE.",
     "PLAY: HEAR EACH ONE."
 };
 static const le_card_t l2_cards[] = {
@@ -81,11 +81,11 @@ static const le_note_t l2_intro_audio[] = {
     { 60, 1800, 250 }, { 65, 2100, 250 }, { 60, 2700, 250 }, { 64, 3000, 250 },
     { 60, 3600, 250 }, { 63, 3900, 250 }
 };
-static const char *const l2_q1_opts[] = { "P8", "P5", "P4", "M3" };
-static const char *const l2_q2_opts[] = { "P4", "P5", "P8", "M3" };
-static const char *const l2_q3_opts[] = { "M3", "m3", "P4", "P5" };
-static const char *const l2_q4_opts[] = { "m3", "M3", "P4", "P5" };
-static const char *const l2_q5_opts[] = { "M3", "P4", "m3", "P5" };
+static const char *const l2_q1_opts[] = { "P8", "P5", "P4", "MAJ3" };
+static const char *const l2_q2_opts[] = { "P4", "P5", "P8", "MAJ3" };
+static const char *const l2_q3_opts[] = { "MAJ3", "MIN3", "P4", "P5" };
+static const char *const l2_q4_opts[] = { "MIN3", "MAJ3", "P4", "P5" };
+static const char *const l2_q5_opts[] = { "MAJ3", "P4", "MIN3", "P5" };
 static const le_note_t l2_q1_audio[] = { { 60, 0, 350 }, { 72, 300, 350 } };
 static const le_note_t l2_q2_audio[] = { { 60, 0, 350 }, { 67, 300, 350 } };
 static const le_note_t l2_q3_audio[] = { { 60, 0, 350 }, { 65, 300, 350 } };
