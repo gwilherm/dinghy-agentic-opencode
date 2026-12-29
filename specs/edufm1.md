@@ -16,7 +16,8 @@ The implementation keeps these apart, and the review checks it:
 
 - **`apps/edufm1/lesson_data.h`** — pure data, no logic: lesson titles, explanation text, demo note/rhythm sequences
   and question banks (question type, prompt, options, answer, target notes), as `static const` tables using the
-  engine's enums and structs. Editing or adding a lesson changes only this file.
+  engine's enums and structs. Editing a lesson's content changes only this file; adding a whole lesson also needs
+  the app's fixed menu, settings and status wiring updated.
 - **`apps/edufm1/lesson_engine.h`** — generic, content-free engine: state machine (intro / demo / question / feedback /
   result), question selection, answer checking (multiple choice and key-based), scoring and progress, emitting events
   (`SHOW_CARD`, `PLAY_DEMO`, `QUESTION_STARTED`, `ANSWER_CORRECT`, `ANSWER_WRONG`, `LESSON_DONE`, …). It hard-codes no
@@ -26,7 +27,7 @@ The implementation keeps these apart, and the review checks it:
   lesson engine.
 
 Proof of separation: a host check runs the engine against a small alternate test table of toy lessons with no edufm1
-lesson content, and adding a lesson requires no engine change.
+lesson content, and adding a lesson requires no engine change (only the app wiring for the fixed lesson list).
 
 ## Sound
 
@@ -39,8 +40,8 @@ lesson content, and adding a lesson requires no engine change.
 - **Demo playback:** lesson data holds timed note events; the main loop schedules them into the existing main → ISR
   event ring (`dsp_ring_t`), with short gaps between notes and a release so notes never click. No timing work is added
   to `app_audio()`.
-- **Typical sounds:** a major scale up and back down, two-note intervals, major/minor triads, and four-chord
-  progressions (I–IV–V–I and I–V–vi–IV).
+- **Typical sounds:** a C major scale up, two-note intervals, major/minor triads, and four-chord progressions
+  (I–IV–V–I and I–V–vi–IV).
 
 ## Playing it
 
@@ -66,15 +67,15 @@ y 218 with the SAVED flash. A full-screen redraw happens on page changes; within
 - **Lesson menu:** `EDUFM-1` title; the five lessons listed with a completion mark/score (`DONE 5/5` etc.) and
   `FREE PLAY` at the end; the highlighted row in the accent colour; status `LESSON MENU`; a short hold hint.
 - **Lesson intro cards:** lesson number/title and 1–3 short explanation cards (plain text, fit on screen); hint
-  `SEL: NEXT   PLAY: HEAR IT`; status `LESSON 3/5  INTRO`.
+  `SEL: NEXT   PLAY: HEAR IT`; status `LESSON 3/5 CARD`.
 - **Question page:** prompt line; for multiple choice the knob row shows the four options `A`–`D` (the selected one in
   the accent colour); for key questions the picture area draws the 27-key keyboard with the target region and any
-  pressed key highlighted; locality hints; status `LESSON 3/5  Q 2/5`.
+  pressed key highlighted; locality hints; status `LESSON 3/5 Q2/5`.
 - **Feedback:** `CORRECT` or `TRY AGAIN`, the right answer named and one short reason (e.g. `C TO G IS A FIFTH`).
   Wrong answers let the learner retry or continue; `SEL` moves on.
 - **Result:** score out of 5, `PASSED` (4/5 or more) or `KEEP PRACTISING`, then `SEL` for the menu or retry.
 - **Free play:** a drawn keyboard highlighting every held key; a line of the note names played (e.g. `C  E  G`); the
-  detected chord in large text (`C MAJOR`, `A MINOR`, or `—`); status `FREE PLAY  OCT 0`.
+  detected chord in large text (`C MAJOR`, `A MINOR`, or `---`); status `FREE PLAY OCT 0`.
 - **Help:** hold `HOME`: global help (`BUTTON  WHAT IT DOES`), then the page's own help; `HOME` goes back.
 
 Keyboard display uses the same key-to-note mapping as the platform's key input, so the lit key and the note name always
@@ -85,7 +86,7 @@ agree.
 - The held keys (and MIDI notes) are tracked with octave; the display shows each held note name and lights its key.
 - Chord detection ignores octave: it collects the distinct pitch classes held. Major and minor triads are recognised
   in any inversion; the display names the chord root and quality (`C MAJOR`, `A MINOR`). One held note, fewer than
-  three, more than three distinct notes, or any other triad (diminished, augmented, suspended) shows `—`; it never
+  three, more than three distinct notes, or any other triad (diminished, augmented, suspended) shows `---`; it never
   guesses.
 - Duplicate notes in other octaves (e.g. C3 C4 E4 G4) still read as `C MAJOR`.
 - No sound-design knobs; the free-play voice is the fixed lesson voice.
@@ -138,10 +139,10 @@ best score, SMK-37-specific features, and public release/hub listing (that comes
 6. Lesson 5 (progressions): the demo plays I–IV–V–I and I–V–vi–IV; the learner identifies which one was heard.
 7. Pass mark: a score of 4/5 or more shows `PASSED`; a lower score shows `KEEP PRACTISING` and can be retried.
 8. Progress survives power-off: a completed lesson's mark is still in the menu after switching the FM-1 off and on;
-   the free-play octave is kept too.
+   the free-play octave is kept too (leaving free play with `HOME` saves it).
 9. Free play: keys play the clean fixed voice; the screen lights the held keys and lists their note names; holding a
    major triad in any inversion shows the right `… MAJOR` chord, a minor triad `… MINOR`, one note or an unrecognised
-   combination shows `—`; `OCT-`/`OCT+` shift the keyboard.
+   combination shows `---`; `OCT-`/`OCT+` shift the keyboard.
 10. A USB-MIDI note in free play sounds and updates the note and chord display; MIDI notes do not answer lesson
     questions.
 11. Navigation: `HOME` reaches the menu from every page; holding `HOME` opens the global and page help; unused
