@@ -1,0 +1,4 @@
+# EduFM-1 splash check (run with DINGHY_SPLASH=1): the splash plays, then the boot screen.
+1800 shot splash
+3500 shot after-splash
+3600 end

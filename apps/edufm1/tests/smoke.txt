@@ -1,0 +1,3 @@
+# EduFM-1 plan step 1: the minimal boot screen appears.
+100 shot boot
+200 end
