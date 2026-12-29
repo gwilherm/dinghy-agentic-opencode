@@ -112,7 +112,8 @@ typedef struct { const le_lesson_t *lessons; uint8_t n; } le_book_t;
 typedef struct {
     const le_book_t *book;
     uint8_t state, lesson, card, q, sel, first_try, last_correct, score;
-    uint8_t pc_held[12], pc_mask;
+    uint8_t pc_held[12];
+    uint16_t pc_mask;
     uint32_t events;
     const le_note_t *audio; uint8_t naudio;
 } le_ctx_t;
