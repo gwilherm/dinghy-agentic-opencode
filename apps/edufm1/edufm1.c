@@ -274,6 +274,40 @@ static void edu_handle_events(void)
 /* ---- screens (main loop) */
 enum { PG_MENU, PG_LESSON, PG_FREE, PG_HELP };
 
+static const char *const HELP_GLOBAL[] = {
+    "EDUFM-1  HELP",
+    "HOME  MENU",
+    "  HOLD: THIS HELP",
+    "SEL  SELECT / CONFIRM",
+    "KNOB1-4  ANSWER A-D",
+    "PLAY  REPLAY SOUND",
+    "OCT- OCT+  OCTAVE (FREE)",
+    "KEYS  PLAY / FIND A NOTE",
+    "SELECT KNOB  MOVE IN MENU",
+    "",
+    "ALL SOUND IS ONE VOICE",
+    " LEARN BY LISTENING"
+};
+static const char *const HELP_PAGE[] = {
+    "EDUFM-1  LESSON HELP",
+    "SEL  NEXT / CONFIRM",
+    "CHOICE  KNOB1-4 + SEL",
+    "FIND  PRESS THE KEY",
+    "BUILD  HOLD THE NOTES",
+    "PLAY  REPLAY SOUND",
+    "HOME  MENU",
+    "  HOLD HOME: THIS HELP"
+};
+static const char *const HELP_FREE[] = {
+    "EDUFM-1  FREE PLAY",
+    "KEYS  PLAY NOTES",
+    "CHORD  MAJOR OR MINOR TRIAD",
+    "OCT- OCT+  SHIFT OCTAVE",
+    "MIDI IN  PLAYS NOTES",
+    "HOME  MENU",
+    "  HOLD HOME: THIS HELP"
+};
+
 static const uint8_t KEY_X[27] = {8,17,22,31,36,45,50,64,73,78,87,92,106,115,120,129,134,143,148,162,171,176,185,190,204,213,218};
 static const uint8_t KEY_BLACK[27] = {0,1,0,1,0,1,0,0,1,0,1,0,0,1,0,1,0,1,0,0,1,0,1,0,0,1,0};
 static const char *const PC_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -476,7 +510,7 @@ static void app_main(void)
 {
     uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, menu_sel = 0, help_ret = PG_MENU;
     uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, g;
-    uint8_t held_key[27], ext_held[128], held_note[128], free_dirty = 1;
+    uint8_t held_key[27], ext_held[128], held_note[128], free_dirty = 1, help_page = 0;
     int8_t oct = 0;
     int32_t e;
     char drawn_title[24] = "", drawn_status[24] = "";
@@ -586,6 +620,7 @@ static void app_main(void)
                 if (oct_dirty) { set.oct = oct; save_pending = 1; }
             }
             if (page == PG_LESSON || page == PG_FREE) demo_cancel();
+            help_page = 0;
             page = PG_HELP;
         }
 
@@ -608,7 +643,7 @@ static void app_main(void)
                         page = PG_MENU;
                     }
                 }
-            } else if (page == PG_HELP) page = help_ret;
+            } else if (page == PG_HELP) help_page ^= 1u;
         }
 
         if (b & (1u << BTN_PLAY)) {
@@ -675,6 +710,24 @@ static void app_main(void)
             drawn_status[0] = 0;
             drawn_chord[0] = 0;
             if (page == PG_FREE) free_dirty = 1;
+        }
+
+        if (page == PG_HELP) {
+            uint32_t hk = 0x200u | ((uint32_t)help_page << 1) | ((uint32_t)help_ret << 2);
+            if (drawn_top != hk) {
+                const char *const *lines = HELP_GLOBAL;
+                uint32_t n = sizeof HELP_GLOBAL / sizeof HELP_GLOBAL[0];
+                if (help_page && help_ret == PG_LESSON) {
+                    lines = HELP_PAGE;
+                    n = sizeof HELP_PAGE / sizeof HELP_PAGE[0];
+                } else if (help_page && help_ret == PG_FREE) {
+                    lines = HELP_FREE;
+                    n = sizeof HELP_FREE / sizeof HELP_FREE[0];
+                }
+                ui_help(lines, n);
+                drawn_top = hk;
+            }
+            continue;
         }
 
         if (page == PG_FREE && free_dirty) {

@@ -1,0 +1,24 @@
+# EduFM-1 plan step 8: help pages, page help toggle and HOME return.
+100 shot menu
+160 btn 3
+300 btndown 8
+1050 shot help-global
+1100 btnup 8
+1200 btn 3
+1300 shot help-lesson
+1400 btn 8
+1500 shot back-lesson
+1600 btn 8
+1700 shot menu-after
+1800 enc 0 5
+1900 btn 3
+2000 btndown 8
+2750 shot help-free-global
+2800 btnup 8
+2900 btn 3
+3000 shot help-free
+3100 btn 8
+3200 shot back-free
+3300 btn 8
+3400 shot menu-end
+3500 end
