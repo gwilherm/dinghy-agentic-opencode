@@ -1,0 +1,126 @@
+# EduFM-1 plan step 5: menu, all five lessons, wrong-answer TRY AGAIN, result screens.
+100 shot menu
+160 btn 3
+220 btn 3
+280 btn 3
+340 keys 1
+400 shot l1-try
+460 keys 0
+520 btn 8
+580 btn 3
+640 shot l1-card
+700 btn 3
+760 btn 3
+820 shot l1-q
+880 keys 0x80
+940 shot l1-ok
+1000 keys 0
+1060 btn 3
+1120 keys 0x800
+1180 keys 0
+1240 btn 3
+1300 keys 0x4000
+1360 keys 0
+1420 btn 3
+1480 keys 0x10000
+1540 keys 0
+1600 btn 3
+1660 keys 0x80000
+1720 keys 0
+1780 btn 3
+1840 shot l1-done
+1900 btn 3
+1960 enc 0 1
+2020 btn 3
+2080 btn 3
+2140 btn 3
+2200 enc 2 1
+2260 btn 3
+2320 btn 3
+2380 keys 0x200
+2440 keys 0
+2500 btn 3
+2560 enc 2 1
+2620 btn 3
+2680 btn 3
+2740 keys 0x1000
+2800 keys 0
+2860 btn 3
+2920 keys 0x80000
+2980 keys 0
+3040 btn 3
+3100 btn 3
+3160 enc 0 1
+3220 btn 3
+3280 btn 3
+3340 btn 3
+3400 enc 3 1
+3460 btn 3
+3520 shot l3-wrong
+3580 btn 8
+3640 btn 3
+3700 btn 3
+3760 btn 3
+3820 shot l3-q
+3880 enc 2 1
+3940 btn 3
+4000 btn 3
+4060 enc 3 1
+4120 btn 3
+4180 btn 3
+4240 enc 4 1
+4300 btn 3
+4360 btn 3
+4420 enc 3 1
+4480 btn 3
+4540 btn 3
+4600 enc 4 1
+4660 btn 3
+4720 btn 3
+4780 btn 3
+4840 enc 0 1
+4900 btn 3
+4960 btn 3
+5020 btn 3
+5080 enc 2 1
+5140 btn 3
+5200 btn 3
+5260 enc 3 1
+5320 btn 3
+5380 btn 3
+5440 enc 3 1
+5500 btn 3
+5560 btn 3
+5620 shot l4-build
+5680 keys 0x4880
+5740 shot l4-ok
+5800 keys 0
+5860 btn 3
+5920 keys 0x890
+5980 keys 0
+6040 btn 3
+6100 btn 3
+6160 enc 0 1
+6220 btn 3
+6280 btn 3
+6340 btn 3
+6400 shot l5-q
+6460 enc 2 1
+6520 btn 3
+6580 btn 3
+6640 enc 3 1
+6700 btn 3
+6760 btn 3
+6820 enc 2 1
+6880 btn 3
+6940 btn 3
+7000 enc 3 1
+7060 btn 3
+7120 btn 3
+7180 enc 2 1
+7240 btn 3
+7300 btn 3
+7360 shot l5-done
+7420 btn 8
+7480 shot menu-done
+7740 end
