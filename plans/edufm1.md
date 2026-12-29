@@ -396,3 +396,13 @@ Done: build succeeds; package line and image size/free flash are reported; all h
 | 10 MIDI in free play | 6 | free log | 1.10 |
 | 11 navigation/help/unused controls | 5, 8 | lessons/free logs + shots | 1.11 |
 | 12 sound/CPU/image | 4, 10, 11 | audio WAV check + build output | 1.12 |
+
+## Future improvements (post-v1, not part of the current steps)
+
+- **Advanced chord detection in free play:** extend `chord_name()` beyond major/minor triads with pitch-class masks for
+  diminished (`0,3,6`), augmented (`0,4,8`), sus2 (`0,2,7`), sus4 (`0,5,7`) and optionally four-note chords such as
+  maj7, m7, 7, m7b5, dim7, 6 and add9.
+- Resolve ambiguous pitch-class sets with a clear priority or lowest-held-note root hint: `C6` vs `Am7`, `Csus2` vs
+  `Gsus4`, and symmetric augmented/diminished chords.
+- Keep this out of the v1 spec's major/minor-only acceptance criteria; update the free-play screen, logs, host scripts
+  and device test plan when it is scheduled.
