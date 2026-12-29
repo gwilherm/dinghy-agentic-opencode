@@ -3,6 +3,8 @@
 160 btn 3
 220 btn 3
 280 btn 3
+300 midi 0x90 60 100
+320 midi 0x80 60 0
 340 keys 1
 400 shot l1-try
 460 keys 0
@@ -54,6 +56,7 @@
 3220 btn 3
 3280 btn 3
 3340 btn 3
+3380 btn 12
 3400 enc 3 1
 3460 btn 3
 3520 shot l3-wrong
@@ -92,12 +95,17 @@
 5500 btn 3
 5560 btn 3
 5620 shot l4-build
+5640 keys 0x80
+5660 keys 0x880
+5670 shot l4-partial
 5680 keys 0x4880
 5740 shot l4-ok
 5800 keys 0
 5860 btn 3
-5920 keys 0x890
-5980 keys 0
+5900 keys 0x10
+5930 keys 0x810
+5960 keys 0x890
+6000 keys 0
 6040 btn 3
 6100 btn 3
 6160 enc 0 1
