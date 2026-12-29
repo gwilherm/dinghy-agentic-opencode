@@ -1,0 +1,27 @@
+# EduFM-1 plan step 7: save lesson progress and octave, then power-cycle (run 1).
+100 shot menu
+160 btn 3
+220 btn 3
+280 btn 3
+340 keys 0x80
+400 keys 0
+460 btn 3
+520 keys 0x800
+580 keys 0
+640 btn 3
+700 keys 0x4000
+760 keys 0
+820 btn 3
+880 keys 0x10000
+940 keys 0
+1000 btn 3
+1060 keys 0x80000
+1120 keys 0
+1180 btn 3
+1240 shot result
+1300 btn 3
+1900 enc 0 5
+1960 btn 3
+2020 btn 1
+2080 btn 8
+2300 end

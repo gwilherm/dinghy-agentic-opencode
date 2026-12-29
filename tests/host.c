@@ -108,45 +108,12 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #endif
 #include "gfx.c"
 
-/* storage in RAM (lost at exit), store.h's sizes */
+/* raw flash: a 1 MiB image of erased flash, refused outside FL_RANGE_OK as on the FM-1. DINGHY_FLASH=file keeps
+ * the image across runs (loaded at start, written at the end): a power cycle. The raw API is for modules that keep
+ * their own format (firmware/lib/patchlog.h in a slot). Settings, blobs and slots live in RAM, except that the
+ * settings sector is copied into the image at SETTINGS_AT when DINGHY_FLASH is set, so a settings save survives a
+ * power cycle on the host too. */
 #include "store.h"
-static uint8_t host_set[SECTOR_MAX + 4], host_blob[NBLOB][SECTOR_MAX + 4], host_slot[NSLOT][SLOT_MAX + 4];
-static int host_load(uint8_t *a, uint32_t max, void *p, uint32_t n)   /* a[0] used, a[1..3] the length */
-{
-    if (!a[0] || n > max || (uint32_t)(a[1] | a[2] << 8 | a[3] << 16) != n) return -1;
-    memcpy(p, a + 4, n);
-    return 0;
-}
-static int host_save(uint8_t *a, uint32_t max, const void *p, uint32_t n, const char *what, uint32_t i)
-{
-    if (n > max) return -1;
-    a[0] = 1; a[1] = (uint8_t)n; a[2] = (uint8_t)(n >> 8); a[3] = (uint8_t)(n >> 16);
-    memcpy(a + 4, p, n);
-    printf("%6u ms  %s %u saved (%u B)\n", fm1_ms, what, i, n);
-    return 0;
-}
-static int settings_load(void *p, uint32_t n) { return host_load(host_set, SECTOR_MAX, p, n); }
-static int settings_save(const void *p, uint32_t n) { return host_save(host_set, SECTOR_MAX, p, n, "settings", 0); }
-static int blob_load(uint32_t i, void *p, uint32_t n) { return i < NBLOB ? host_load(host_blob[i], SECTOR_MAX, p, n) : -1; }
-static int blob_save(uint32_t i, const void *p, uint32_t n) { return i < NBLOB ? host_save(host_blob[i], SECTOR_MAX, p, n, "blob", i) : -1; }
-static int slot_load(uint32_t i, void *p, uint32_t n) { return i < NSLOT ? host_load(host_slot[i], SLOT_MAX, p, n) : -1; }
-static int slot_save(uint32_t i, const void *p, uint32_t n) { return i < NSLOT ? host_save(host_slot[i], SLOT_MAX, p, n, "slot", i) : -1; }
-
-/* raw flash, for modules that keep their own format in a region the store allows (firmware/lib/patchlog.h in a slot):
- * the device's st_read / fl_erase4k / fl_write on a 1 MiB image of erased flash, refused outside FL_RANGE_OK as on the
- * FM-1. DINGHY_FLASH=file keeps the image across runs (loaded at start, written at the end): a power cycle. Kept apart
- * from the RAM settings / blobs / slots above: a module must not mix its raw region with slot_save on the same slot. */
-static void fm1_wdt_feed(void) {}
-static uint32_t crc32(const uint8_t *p, uint32_t n)   /* as platform.c */
-{
-    uint32_t c = 0xFFFFFFFFu, k;
-    while (n--) {
-        c ^= *p++;
-        for (k = 0; k < 8u; k++)
-            c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
-    }
-    return ~c;
-}
 static uint8_t host_flash[1u << 20], host_flash_init, flash_ok = 1;
 static void host_flash_load(void)
 {
@@ -164,6 +131,52 @@ static void host_flash_store(void)
     if (!fn || !host_flash_init || !(f = fopen(fn, "wb"))) return;
     fwrite(host_flash, 1, sizeof host_flash, f);
     fclose(f);
+}
+static uint8_t host_set[SECTOR_MAX + 4], host_blob[NBLOB][SECTOR_MAX + 4], host_slot[NSLOT][SLOT_MAX + 4];
+static int host_load(uint8_t *a, uint32_t max, void *p, uint32_t n)   /* a[0] used, a[1..3] the length */
+{
+    if (!a[0] || n > max || (uint32_t)(a[1] | a[2] << 8 | a[3] << 16) != n) return -1;
+    memcpy(p, a + 4, n);
+    return 0;
+}
+static int host_save(uint8_t *a, uint32_t max, const void *p, uint32_t n, const char *what, uint32_t i)
+{
+    if (n > max) return -1;
+    a[0] = 1; a[1] = (uint8_t)n; a[2] = (uint8_t)(n >> 8); a[3] = (uint8_t)(n >> 16);
+    memcpy(a + 4, p, n);
+    printf("%6u ms  %s %u saved (%u B)\n", fm1_ms, what, i, n);
+    return 0;
+}
+static int settings_load(void *p, uint32_t n)
+{
+    host_flash_load();
+    memcpy(host_set, host_flash + SETTINGS_AT, sizeof host_set);
+    return host_load(host_set, SECTOR_MAX, p, n);
+}
+static int settings_save(const void *p, uint32_t n)
+{
+    int rc = host_save(host_set, SECTOR_MAX, p, n, "settings", 0);
+    if (!rc) {
+        host_flash_load();
+        memcpy(host_flash + SETTINGS_AT, host_set, sizeof host_set);
+    }
+    return rc;
+}
+static int blob_load(uint32_t i, void *p, uint32_t n) { return i < NBLOB ? host_load(host_blob[i], SECTOR_MAX, p, n) : -1; }
+static int blob_save(uint32_t i, const void *p, uint32_t n) { return i < NBLOB ? host_save(host_blob[i], SECTOR_MAX, p, n, "blob", i) : -1; }
+static int slot_load(uint32_t i, void *p, uint32_t n) { return i < NSLOT ? host_load(host_slot[i], SLOT_MAX, p, n) : -1; }
+static int slot_save(uint32_t i, const void *p, uint32_t n) { return i < NSLOT ? host_save(host_slot[i], SLOT_MAX, p, n, "slot", i) : -1; }
+
+static void fm1_wdt_feed(void) {}
+static uint32_t crc32(const uint8_t *p, uint32_t n)   /* as platform.c */
+{
+    uint32_t c = 0xFFFFFFFFu, k;
+    while (n--) {
+        c ^= *p++;
+        for (k = 0; k < 8u; k++)
+            c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
+    }
+    return ~c;
 }
 static int st_read(uint32_t off, void *dst, uint32_t n)
 {

@@ -1,0 +1,6 @@
+# EduFM-1 plan step 7: load saved progress and octave after a power cycle (run 2).
+100 shot menu-loaded
+200 enc 0 5
+260 btn 3
+340 shot free-loaded
+420 end
