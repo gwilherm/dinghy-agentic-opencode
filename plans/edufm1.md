@@ -217,7 +217,7 @@ Done: `all edufm1 data checks passed`; `lesson_data.h` contains no functions, on
 Change in `apps/edufm1/edufm1.c`:
 - Voice struct: `typedef struct { uint32_t ph1, ph2, age; dsp_env_t env; dsp_svf_t f; uint8_t note, gate; } voice_t;`, `static voice_t vx[NV];`, `static uint32_t ages;`, `static dsp_ring_t ev;`.
 - Event format matches kitchensink: `on << 16 | note << 8 | velocity`; note-off is `note << 8`.
-- `app_audio`: `DSP_CPU_BEGIN/END(t0, dsp_cpu_now, dsp_cpu_max)` around the block; drain `ev` with `note_on`/`note_off` using `dsp_voice_pick`; for each non-idle voice run the `DSP_CR = 32` loop: `dsp_env_step(&env, VOICE_ATK, VOICE_DEC, VOICE_SUS, VOICE_REL, 0)`, `dsp_svf_set(&c, VOICE_CUTOFF_Q8, VOICE_RESO, DSP_LP)`, per sample `osc = (3 * dsp_sine(ph1) + dsp_lfo(DSP_LFO_TRI, ph2, &sh)) >> 2`, `amp = env.lvl >> VOICE_AMP_SHIFT`, sample `= (osc * amp) >> 15`, phase increments `dsp_note_inc(note)` (use `ph1` and `ph2` equal phase), filter per voice `dsp_svf_run`; sum all voices into a mono sample, `dsp_softclip(sum)`, write the same to L and R (`out[2*i] = out[2*i+1] = ...`). No flash/screen/platform calls in the ISR. `DSP_LFO_TRI` needs a local `int32_t sh = 0` (unused for TRI).
+- `app_audio`: `DSP_CPU_BEGIN/END(t0, dsp_cpu_now, dsp_cpu_max)` around the block (internal measurement only; no voice count or CPU is sent to the screen); drain `ev` with `note_on`/`note_off` using `dsp_voice_pick`; for each non-idle voice run the `DSP_CR = 32` loop: `dsp_env_step(&env, VOICE_ATK, VOICE_DEC, VOICE_SUS, VOICE_REL, 0)`, `dsp_svf_set(&c, VOICE_CUTOFF_Q8, VOICE_RESO, DSP_LP)`, per sample `osc = (3 * dsp_sine(ph1) + dsp_lfo(DSP_LFO_TRI, ph2, &sh)) >> 2`, `amp = env.lvl >> VOICE_AMP_SHIFT`, sample `= (osc * amp) >> 15`, phase increments `dsp_note_inc(note)` (use `ph1` and `ph2` equal phase), filter per voice `dsp_svf_run`; sum all voices into a mono sample, `dsp_softclip(sum)`, write the same to L and R (`out[2*i] = out[2*i+1] = ...`). No flash/screen/platform calls in the ISR. `DSP_LFO_TRI` needs a local `int32_t sh = 0` (unused for TRI).
 - Demo scheduler (main loop helpers, not ISR):
   ```c
   typedef struct { const le_note_t *seq; uint8_t n, next, playing; uint32_t t0; uint16_t off_ms[24]; uint8_t off_note[24], n_off; } demo_t;
@@ -262,7 +262,7 @@ Change in `apps/edufm1/edufm1.c`:
   - `PG_LESSON`, `LE_ST_CARD`: title = lesson title; body `ui_pic` draws the card's lines left-aligned starting y=UI_Y_BODY+8 with 20 px line spacing, plus bottom hint `"SEL: NEXT   PLAY: HEAR IT"` (<=28 chars? `"SEL: NEXT  PLAY: HEAR IT"` 25); status `"LESSON n/5 CARD"` (n 1-based); title `lesson->title`.
   - `PG_LESSON`, `LE_ST_QUESTION`/`LE_ST_FEEDBACK`: top row: for `LE_Q_CHOICE`, draw `nopt` knob columns with `ui_knob(k, "ABCD"+k, q->options[k], 256, k == eng.sel ? UI_K_TOUCHED : 0)` and blank the unused columns (`ui_knob(k, "", "", 0, 0)`); for FIND/BUILD leave the top row empty (black). Body `ui_pic` draws the prompt centered at y=UI_Y_BODY+8 for choice, or +6 for FIND/BUILD; for FIND/BUILD draws the 27-key keyboard from step 6 geometry at `UI_Y_BODY+54` (white keys end at the body bottom), highlight `held_key` bits; in `LE_ST_FEEDBACK` draw `CORRECT` in `UI_ACC` and `q->explain` below in `UI_TXT` (at relative y 22 and 38 for key questions); while `LE_ST_QUESTION` with `wrong_shown` draw `TRY AGAIN` in `UI_WARN` at the same position (the learner can retry the question). Status `"LESSON n/5 Qk/5"` (1-based; 15 chars fits the status line); title = lesson title.
   - `PG_LESSON`, `LE_ST_RESULT`: body draws score `3/5`, `PASSED` or `KEEP PRACTISING`, and hint `SEL: MENU` (passed) or `SEL: RETRY` (failed); status `"LESSON n/5 DONE"`; title = lesson title.
-  - `ui_status` called at most every 250 ms with `left` as above, `sounding_voices` count, `NV`, `dsp_cpu_now / 10`, latch 0; `ui_title` every change with `lesson->title`/`"EDUFM-1"` and no flash.
+  - Status: draw a left-only 14 px strip at y `UI_Y_LINEA` with `left` at x 4 in `FONT_S`/`UI_ACC`, redrawn only when the label changes; do not use `ui_status` or show a voice count/CPU meter. `ui_title` every change with `lesson->title`/`"EDUFM-1"` and no flash.
   - LEDs: panel key `KEY_LED(k)` lit while held; `BTN_PLAY` lit while `demo.playing`; OCT LEDs only in free play later.
 - `HOST_PARAM` not needed; all host tests drive real keys/knobs/buttons.
 
@@ -337,7 +337,7 @@ Change in `apps/edufm1/edufm1.c`:
   Show `HELP_GLOBAL` first then page help? Use one gesture level: on hold HOME show `HELP_GLOBAL`; pressing `SEL` toggles to page help (`HELP_PAGE`/`HELP_FREE`) and back; tap HOME returns to previous page. (Keep it simple and tested.)
 - Splash: ensure only runs at boot (`app_main` start, host-gated by `DINGHY_SPLASH`), name `"EduFM-1"`, tagline `"learn by listening"`.
 - LEDs: panel keys lit while held; `BTN_PLAY` lit while demo playing; `BTN_OCT_DOWN`/`BTN_OCT_UP` reflect `oct < 0`/`oct > 0` in free play (both off elsewhere).
-- Status/title: rate-limit `ui_status` to 250 ms; redraw title only when changed; redraw knobs/cards/body only when the relevant state key changes (`ui_pic` draw keys include selected option, question, feedback state, chord/note hash).
+- Status/title: redraw the left-only status strip only when its label changes; redraw title only when changed; redraw knobs/cards/body only when the relevant state key changes (`ui_pic` draw keys include selected option, question, feedback state, chord/note hash).
 - Add `apps/edufm1/tests/splash.txt`: `1800 shot splash`, `3500 shot after-splash`, `3600 end`; run with `DINGHY_SPLASH=1` and inspect.
 
 Command:
@@ -352,7 +352,7 @@ Done: help pages shown and readable; hold HOME works; splash screenshots show an
 Change:
 - Add `apps/edufm1/tests/check.py` (stdlib only, Python 3): remove `build/host/edufm1.flash`, run in order via `subprocess.run(["sh", "tests/run_host.sh", script], env=...)` with `APP=edufm1` and for persistence `DINGHY_FLASH=build/host/edufm1.flash`: `engine_check` compile+run, `engine_data_check` compile+run, `smoke.txt`, `audio.txt` (WAV pitch/peak/silence checks using `wave`/`struct`), `lessons.txt` (all five `done score 5 pass 1` lines, `wrong` lines, key screenshots exist), `free.txt` (chord log lines and shots), `persist1.txt` + `persist2.txt` (save/load log lines), `splash.txt` with `DINGHY_SPLASH=1` (shots exist). Print `PASS ...` per check and exit 1 on any failure.
 - Ensure the host scripts cover: all 5 lessons with one wrong choice and one wrong key; `PLAY` replay (press 12 during a question); `HOME` from a lesson and from free play; OCT shift/stop note-offs; MIDI note in free play and ignored in lesson; build chord partial/full; chord inversions and unrecognised sets.
-- Replace `apps/edufm1/DEVICE-TEST-PLAN.md` with rows 1.1–1.12 matching the spec's acceptance criteria 1–12 (numbered Do/Expect table, install line `APP=edufm1 ./build.sh`, `tools/install_fw.sh build/edufm1.fwsc`, rows covering boot/menu, all five lessons, pass/retry, progress survives power-off, free-play chord display including inversion/MIDI/OCT, navigation/help, sound/CPU/image size; note untested rows).
+- Replace `apps/edufm1/DEVICE-TEST-PLAN.md` with rows 1.1–1.12 matching the spec's acceptance criteria 1–12 (numbered Do/Expect table, install line `APP=edufm1 ./build.sh`, `tools/install_fw.sh build/edufm1.fwsc`, rows covering boot/menu, all five lessons, pass/retry, progress survives power-off, free-play chord display including inversion/MIDI/OCT, navigation/help, sound/internal CPU/image size; note untested rows).
 - Update `apps/edufm1/README.md` with what it is, controls table summary, build/host test commands, and `tools/install_fw.sh build/edufm1.fwsc`.
 
 Command:
@@ -395,7 +395,7 @@ Done: build succeeds; package line and image size/free flash are reported; all h
 | 9 free play keyboard/chords | 6 | free log + shots | 1.9 |
 | 10 MIDI in free play | 6 | free log | 1.10 |
 | 11 navigation/help/unused controls | 5, 8 | lessons/free logs + shots | 1.11 |
-| 12 sound/CPU/image | 4, 10, 11 | audio WAV check + build output | 1.12 |
+| 12 sound/internal CPU/image | 4, 10, 11 | audio WAV check + build output | 1.12 |
 
 ## Future improvements (post-v1, not part of the current steps)
 

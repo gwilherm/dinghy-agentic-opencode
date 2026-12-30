@@ -23,8 +23,8 @@ major/minor triad detection. It uses one fixed voice with no sound-design contro
 | `SAVE`, `FX`, `ARP`, etc. | Unused in v1. |
 
 Lesson best scores and completion marks, and the free-play octave, survive power-off. MIDI input in free play uses the
-same fixed voice and display; MIDI is ignored in lessons. The status line shows active voices and CPU (`V n/8 CPU nn%`)
-for development and measurement.
+same fixed voice and display; MIDI is ignored in lessons. The status line shows the current page/lesson/octave label;
+no voice count or CPU meter is displayed.
 
 ## Build, test and install
 

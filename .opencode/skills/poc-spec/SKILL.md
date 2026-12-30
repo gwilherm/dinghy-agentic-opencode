@@ -22,7 +22,8 @@ Voices (count, mono/poly/legato), sources (oscillators, wavetables, noise, FM ..
 Pages and tabs (the knob sets of each). Gestures (press = page, hold = switch). PLAY / REC / SAVE / PRESETS.
 
 ## The screen
-Per page: the knob row values, the picture (what it shows, why it helps), the status line, help lines.
+Per page: the knob row values, the picture (what it shows, why it helps), the status line (say whether it includes
+the voices/CPU meter or only the page label), help lines.
 
 ## Saved
 What a patch holds (patchlog.h: <= 80 int16 values + 33 words a record), settings (settings_save), what is not saved.
@@ -31,7 +32,8 @@ What a patch holds (patchlog.h: <= 80 int16 values + 33 words a record), setting
 In (notes, CCs, clock), out.
 
 ## Budgets
-CPU: <voices x per-voice cost> against the 5.8 ms ISR (reference: TastyWaves 12 x 2 wavetable osc + SVF ~50 %).
+CPU: <voices x per-voice cost> against the 5.8 ms ISR (reference: TastyWaves 12 x 2 wavetable osc + SVF ~50 %);
+measured with `DSP_CPU_*` (shown on the status line only if the spec says so).
 Flash: <tables, assets> of 581,564 B. RAM / pool: <buffers>. What to cut first if it does not fit.
 
 ## Out of scope

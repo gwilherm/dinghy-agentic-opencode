@@ -25,8 +25,8 @@ here are built on these. Each line is something that cost time once.
 - **Integers only.** No float, no 64-bit divide (64-bit multiply is fine). Curves (exp, tan, tanh) are tables computed
   offline (`tools/gen_dsp_tables.py`). A division by zero does not trap: guard divisors.
 - **The audio ISR** (`app_audio`, 256 frames every 5.8 ms): no flash, no screen, no waiting. Control-rate work once per 32
-  frames. Measure with `DSP_CPU_*` and show it on the status line; TastyWaves ran 12 voices x 2 wavetable oscillators + SVF at
-  ~50 % and ~76 % with four effects. Never claim headroom you did not measure on the device.
+  frames. Measure with `DSP_CPU_*` (show it on the status line during development when useful); TastyWaves ran 12 voices x
+  2 wavetable oscillators + SVF at ~50 % and ~76 % with four effects. Never claim headroom you did not measure on the device.
 - **Main loop <-> ISR:** a single-producer ring for events (`dsp_ring_t`), `volatile` fields with one writer each, set a
   pitch before its gate, and for arrays the ISR reads: set the length to 0 first, change, then set the length.
 - **Flash:** an erase stops everything (audio too) ~17 ms a sector: save when quiet, never on every knob step. A patch store
@@ -46,7 +46,8 @@ here are built on these. Each line is something that cost time once.
 - **Press = page, hold = switch** for anything with an on / off state (ARP, SEQ, FX bypass), the same on every button, with a
   status line on the page: "HOLD SEQ: ON", "PLAY: PLAYING". Asymmetric gestures between similar buttons confused the user.
 - PLAY: the transport when a sequencer is lit, LATCH otherwise. Hold HOME for help: a global page, then the page's own.
-- Show state where the user looks: a dot when the patch is edited, a flash for SAVED, the CPU on the status line.
+- Show state where the user looks: a dot when the patch is edited, a flash for SAVED, the CPU on the status line when
+  it is shown.
 
 ## Testing pitfalls
 

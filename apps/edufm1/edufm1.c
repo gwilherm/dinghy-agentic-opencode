@@ -42,7 +42,6 @@ _Static_assert(sizeof(edu_set_t) == 9u, "edu_set_t must be 9 bytes");
 typedef struct { uint32_t ph1, ph2, age; dsp_env_t env; dsp_svf_t f; uint8_t note, gate; } voice_t;
 static voice_t vx[NV];
 static uint32_t ages;
-static volatile uint32_t sounding_voices;       /* ISR -> main: voices active in the last block */
 static dsp_ring_t ev;                           /* main -> ISR: on << 16 | note << 8 | velocity */
 static uint32_t last_note_ms;                   /* main loop: last note-on/off accepted for the ISR */
 static int32_t mono[HALF_FRAMES];               /* audio ISR mono sum */
@@ -102,7 +101,7 @@ static void note_off(uint32_t note)
 
 static void app_audio(int32_t *out, uint32_t n)
 {
-    uint32_t v, i, e, s, active = 0;
+    uint32_t v, i, e, s;
     DSP_CPU_BEGIN(t0);
     while (dsp_ring_get(&ev, &e)) {
         uint32_t note = (e >> 8) & 127u;
@@ -114,7 +113,6 @@ static void app_audio(int32_t *out, uint32_t n)
         voice_t *p = &vx[v];
         uint32_t inc;
         if (p->env.st == DSP_ENV_IDLE) continue;
-        active++;
         inc = dsp_note_inc(p->note);
         for (s = 0; s < n; s += DSP_CR) {
             dsp_svf_c c;
@@ -136,7 +134,6 @@ static void app_audio(int32_t *out, uint32_t n)
         out[2u * i] = y;
         out[2u * i + 1u] = y;
     }
-    sounding_voices = active;
     DSP_CPU_END(t0, dsp_cpu_now, dsp_cpu_max);
 }
 
@@ -523,14 +520,21 @@ static void free_pic(const void *p)
     draw_keyboard(36, held_bits);
 }
 
+static void edu_status(const char *left)
+{
+    cv_begin(240, 14, C_BLACK);
+    cv_text(4, 0, &FONT_S, left, UI_ACC);
+    cv_blit(0, UI_Y_LINEA);
+}
+
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, menu_sel = 0, help_ret = PG_MENU;
-    uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, t_status = ~0u, g;
+    uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, g;
     uint8_t held_key[27], ext_held[128], held_note[128], free_dirty = 1, help_page = 0;
     int8_t oct = 0;
     int32_t e;
-    char drawn_title[24] = "";
+    char drawn_title[24] = "", drawn_status[24] = "";
     char drawn_chord[16] = "", last_chord[16] = "", last_notes[29] = "";
     char free_chord[16] = "---", free_notes[29] = "---";
     ui_gesture_t g_home = {0};
@@ -733,7 +737,7 @@ static void app_main(void)
             drawn_pic = ~0u;
             drawn_held = ~0u;
             drawn_title[0] = 0;
-            t_status = ~0u;
+            drawn_status[0] = 0;
             drawn_chord[0] = 0;
             if (page == PG_FREE) free_dirty = 1;
         }
@@ -841,7 +845,7 @@ static void app_main(void)
             }
         }
 
-        if (t_status == ~0u || fm1_ms - t_status >= 250u) {
+        {
             char left[24], *d = left;
             if (page == PG_MENU) ui_cat(left, "LESSON MENU");
             else if (page == PG_LESSON) {
@@ -860,8 +864,10 @@ static void app_main(void)
                 if (oct >= 0) *d++ = ' ';
                 d = ui_num(d, (int32_t)oct);
             } else ui_cat(left, "HELP");
-            ui_status(UI_Y_LINEA, left, sounding_voices, NV, dsp_cpu_now / 10u, 0);
-            t_status = fm1_ms;
+            if (!ui_eq(left, drawn_status)) {
+                edu_status(left);
+                ui_copy(drawn_status, left, sizeof drawn_status);
+            }
         }
 
         {

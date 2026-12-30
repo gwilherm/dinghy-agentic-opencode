@@ -61,7 +61,8 @@ The FM-1 has 27 keys, four knobs (`KNOB1..4`), the `SELECT` encoder and 14 butto
 ## The screen
 
 Layout follows `uikit.h`: top row, tabs/header, picture strip (`ui_pic`, 240 px wide), status line at y 202, title at
-y 218 with the SAVED flash. A full-screen redraw happens on page changes; within a page only changed pieces redraw.
+y 218 with the SAVED flash. The status line shows only the page label in the accent colour; it does not display a
+voice count or CPU meter. A full-screen redraw happens on page changes; within a page only changed pieces redraw.
 
 - **Boot:** splash from `splash.h` (~3 s) with the `EduFM-1` name and a short tagline, then the lesson menu.
 - **Lesson menu:** `EDUFM-1` title; the five lessons listed with a completion mark/score (`DONE 5/5` etc.) and
@@ -110,8 +111,9 @@ agree.
 ## Budgets
 
 - **CPU:** 8 voices × (2 oscillators + SVF + ADSR), no effects, typically at most 3–4 voices sounding. Expected well
-  below the reference TastyWaves load (12 voices × 2 wavetable oscillators + SVF ≈ 50 %); measure with `fm1_ticks()`
-  and show CPU on the status line during development. Do not claim headroom before measuring on the FM-1.
+  below the reference TastyWaves load (12 voices × 2 wavetable oscillators + SVF ≈ 50 %); measure internally with
+  `DSP_CPU_BEGIN/END` (`dsp_cpu_now` / `dsp_cpu_max`); do not display a voice count or CPU meter on the learner screen.
+  Do not claim headroom before measuring on the FM-1.
 - **Flash:** no wavetables, samples or effects; text, lesson tables and code only, plus the ~1.3 KB splash. Target well
   under 32 KB of the 581,564 B app budget; watch the image-size line on every build.
 - **RAM / pool:** no FX delay/reverb buffers; 8 voice states, one event ring, keyboard/held-note state and lesson
@@ -148,7 +150,8 @@ best score, SMK-37-specific features, and public release/hub listing (that comes
 11. Navigation: `HOME` reaches the menu from every page; holding `HOME` opens the global and page help; unused
     buttons and knobs do nothing.
 12. Sound: notes start and stop without clicks, the mix never clips with a full chord, and the voice falls silent
-    after the release. CPU and image size are recorded from a real build.
+    after the release. CPU is measured internally with `DSP_CPU_BEGIN/END` and image size is recorded from a real build;
+    no voice count or CPU meter is shown on the screen.
 
 ## Open questions
 

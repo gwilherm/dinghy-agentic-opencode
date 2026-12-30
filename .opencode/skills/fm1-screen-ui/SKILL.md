@@ -5,10 +5,11 @@ description: The FM-1 screen and panel conventions with firmware/lib/uikit.h - l
 # Screen and panel
 
 Layout (uikit.h): knob row y 0..35 (ui_knob x4) | tabs y 38 (ui_tabs, "SET k/n" tag) | picture y 66..199 (ui_pic, strips) |
-status y 202 (ui_status: page, V n/N, CPU) | patch name y 218 (ui_title: SAVED flash, edited dot).
+status y 202 (page label; `ui_status` adds optional V n/N, CPU) | patch name y 218 (ui_title: SAVED flash, edited dot).
 
 - **Draw only what changed:** keep what each piece last showed (a value, a hash of a picture); a full screen is ~40 ms of SPI.
-  Rate-limit the status line (4 Hz). On a page change clear once and redraw all.
+  Rate-limit dynamic status updates (4 Hz); a learner-facing app may draw only the page label in the same 14 px strip
+  instead of the `ui_status` voice/CPU meter. On a page change clear once and redraw all.
 - **Canvas:** at most 240 x 64 (CV_MAX); `ui_pic(y, h, fn, ctx)` calls fn once per strip with cv_oy set (fn draws the whole
   picture in its own coordinates; cheap pictures only).
 - **Fonts:** FONT_S 16 px (ASCII 32..126), FONT_L 32 px capitals only, FONT_M 24 px with FONTS_SPLEEN. Mixed case large:
