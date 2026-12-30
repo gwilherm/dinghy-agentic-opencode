@@ -1,4 +1,6 @@
-# EduFM-1 plan step 4: single A4 tone, C major chord, then release and silence.
+# EduFM-1 plan step 4: single A4 tone, C major chord, then release and silence (in FREE PLAY).
+1 enc 0 5
+2 btn 3
 100 keys 0x10000
 700 keys 0
 1100 keys 0x4880

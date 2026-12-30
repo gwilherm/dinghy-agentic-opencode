@@ -48,6 +48,7 @@ static int32_t mono[HALF_FRAMES];               /* audio ISR mono sum */
 #define EV_PENDING_N 64u
 static uint32_t ev_pending[EV_PENDING_N];       /* main loop overflow queue; flushed into ev in order */
 static uint8_t ev_pending_head, ev_pending_tail;
+static uint32_t off_pending[4];                 /* note-offs that did not fit the queues yet */
 
 static int note_emit(uint32_t e)
 {
@@ -59,6 +60,29 @@ static int note_emit(uint32_t e)
     }
     last_note_ms = fm1_ms;
     return 1;
+}
+
+static void note_emit_off(uint32_t note)
+{
+    note &= 127u;
+    if (!note_emit(note << 8))
+        off_pending[note >> 5] |= 1u << (note & 31u);
+}
+
+static int off_pending_any(void)
+{
+    return (off_pending[0] | off_pending[1] | off_pending[2] | off_pending[3]) != 0;
+}
+
+static void pending_offs_flush(void)
+{
+    uint32_t n;
+    for (n = 0; n < 128u; n++) {
+        uint32_t bit = 1u << (n & 31u);
+        if (!(off_pending[n >> 5] & bit)) continue;
+        if (!note_emit(n << 8)) break;
+        off_pending[n >> 5] &= ~bit;
+    }
 }
 
 static void ev_flush(void)
@@ -151,7 +175,7 @@ static void demo_cancel(void)
 {
     uint8_t i;
     for (i = 0; i < demo.n_off; i++)
-        note_emit((uint32_t)demo.off_note[i] << 8);
+        note_emit_off(demo.off_note[i]);
     demo.n_off = 0;
     demo.playing = 0;
     demo.seq = 0;
@@ -187,7 +211,7 @@ static void demo_step(void)
     }
     for (i = 0; i < demo.n_off; ) {
         if ((uint32_t)demo.off_ms[i] <= now) {
-            if (!note_emit((uint32_t)demo.off_note[i] << 8)) break;
+            note_emit_off(demo.off_note[i]);
             demo.n_off--;
             demo.off_note[i] = demo.off_note[demo.n_off];
             demo.off_ms[i] = demo.off_ms[demo.n_off];
@@ -380,13 +404,29 @@ static void free_notes_text(const uint8_t *held, char *out, uint32_t n)
 static void free_release_all(uint8_t *held_key, uint8_t *ext_held, uint8_t *held_note)
 {
     uint32_t i;
+    for (i = 0; i < 27u; i++)
+        if (held_key[i]) held_note[held_key[i]] = 1;
     for (i = 0; i < 128u; i++)
-        if (held_note[i]) note_emit(i << 8);
+        if (held_note[i]) note_emit_off(i);
     for (i = 0; i < 27u; i++) held_key[i] = 0;
     for (i = 0; i < 128u; i++) {
         ext_held[i] = 0;
         held_note[i] = 0;
     }
+}
+
+static void lesson_release_all(uint8_t *held_key)
+{
+    uint32_t i;
+    uint8_t released = 0;
+    for (i = 0; i < 27u; i++) {
+        if (!held_key[i]) continue;
+        note_emit_off(held_key[i]);
+        le_key(&eng, held_key[i], 0);
+        held_key[i] = 0;
+        released = 1;
+    }
+    if (released) edu_handle_events();
 }
 
 static int ext_held_any(const uint8_t *ext_held)
@@ -555,6 +595,7 @@ static void app_main(void)
         uint32_t keys, down, up, b, rel, base, held_bits = 0;
         uint8_t st, d1, d2;
         ev_flush();
+        pending_offs_flush();
         platform_poll();
         keys = fm1_in.notes;
         down = keys & ~prev_keys;
@@ -564,18 +605,18 @@ static void app_main(void)
         for (k = 0; k < 27u; k++) {
             if ((down >> k) & 1u) {
                 uint8_t note = (uint8_t)(base + k);
-                held_key[k] = note;
+                held_key[k] = 0;
                 if (page == PG_FREE) {
+                    held_key[k] = note;
                     if (!held_note[note])
                         note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
                     held_note[note] = 1;
                     free_dirty = 1;
-                } else {
+                } else if (page == PG_LESSON) {
+                    held_key[k] = note;
                     note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
-                    if (page == PG_LESSON) {
-                        le_key(&eng, note, 1u);
-                        edu_handle_events();
-                    }
+                    le_key(&eng, note, 1u);
+                    edu_handle_events();
                 }
             }
             if (((up >> k) & 1u) && held_key[k]) {
@@ -583,16 +624,16 @@ static void app_main(void)
                 held_key[k] = 0;
                 if (page == PG_FREE) {
                     if (!ext_held[note]) {
-                        note_emit((uint32_t)note << 8);
+                        note_emit_off(note);
                         held_note[note] = 0;
                     }
                     free_dirty = 1;
+                } else if (page == PG_LESSON) {
+                    note_emit_off(note);
+                    le_key(&eng, note, 0);
+                    edu_handle_events();
                 } else {
-                    note_emit((uint32_t)note << 8);
-                    if (page == PG_LESSON) {
-                        le_key(&eng, note, 0);
-                        edu_handle_events();
-                    }
+                    note_emit_off(note);
                 }
             }
             if (held_key[k]) held_bits |= 1u << k;
@@ -614,7 +655,7 @@ static void app_main(void)
                     ext_held[d1] = 0;
                     if (!still) {
                         held_note[d1] = 0;
-                        note_emit((uint32_t)d1 << 8);
+                        note_emit_off(d1);
                     }
                     free_dirty = 1;
                 }
@@ -630,6 +671,8 @@ static void app_main(void)
                     free_release_all(held_key, ext_held, held_note);
                     free_dirty = 1;
                     if (oct_dirty) { set.oct = oct; save_pending = 1; }
+                } else if (page == PG_LESSON) {
+                    lesson_release_all(held_key);
                 }
                 if (page == PG_LESSON || page == PG_FREE) demo_cancel();
                 page = PG_MENU;
@@ -640,6 +683,8 @@ static void app_main(void)
                 free_release_all(held_key, ext_held, held_note);
                 free_dirty = 1;
                 if (oct_dirty) { set.oct = oct; save_pending = 1; }
+            } else if (page == PG_LESSON) {
+                lesson_release_all(held_key);
             }
             if (page == PG_LESSON || page == PG_FREE) demo_cancel();
             help_page = 0;
@@ -661,11 +706,12 @@ static void app_main(void)
                     le_sel(&eng);
                     edu_handle_events();
                     if (eng.state == LE_ST_IDLE) {
+                        lesson_release_all(held_key);
                         demo_cancel();
                         page = PG_MENU;
                     }
                 }
-            } else if (page == PG_HELP) help_page ^= 1u;
+            } else if (page == PG_HELP && help_ret != PG_MENU) help_page ^= 1u;
         }
 
         if (b & (1u << BTN_PLAY)) {
@@ -710,8 +756,9 @@ static void app_main(void)
 
         demo_step();
 
-        if (save_pending && !demo.playing && demo.n_off == 0 && !held_bits &&
-            !ext_held_any(ext_held) && fm1_ms - last_note_ms >= SAVE_QUIET_MS &&
+        if (save_pending && !demo.playing && demo.n_off == 0 && ev_pending_head == ev_pending_tail &&
+            !off_pending_any() && !held_bits && !ext_held_any(ext_held) &&
+            fm1_ms - last_note_ms >= SAVE_QUIET_MS &&
             (!save_retry_wait || fm1_ms - last_save_fail_ms >= SAVE_RETRY_MS)) {
             int rc = edu_set_save(&set);
             if (rc) {
@@ -846,7 +893,7 @@ static void app_main(void)
         }
 
         {
-            char left[24], *d = left;
+            char left[24] = "", *d = left;
             if (page == PG_MENU) ui_cat(left, "LESSON MENU");
             else if (page == PG_LESSON) {
                 d = ui_cat(d, "LESSON ");
@@ -863,7 +910,7 @@ static void app_main(void)
                 d = ui_cat(d, "FREE PLAY OCT");
                 if (oct >= 0) *d++ = ' ';
                 d = ui_num(d, (int32_t)oct);
-            } else ui_cat(left, "HELP");
+            }
             if (!ui_eq(left, drawn_status)) {
                 edu_status(left);
                 ui_copy(drawn_status, left, sizeof drawn_status);
@@ -876,7 +923,6 @@ static void app_main(void)
             char shown[24];
             if (page == PG_LESSON) want = eng.book->lessons[eng.lesson].title;
             else if (page == PG_FREE) want = "FREE PLAY";
-            else if (page == PG_HELP) want = "HELP";
             ui_copy(shown, fl ? fl : want, sizeof shown);
             if (!ui_eq(shown, drawn_title)) {
                 ui_title(UI_Y_PATCH, want, fl, 0);

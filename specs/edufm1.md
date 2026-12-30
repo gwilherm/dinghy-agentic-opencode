@@ -55,7 +55,7 @@ The FM-1 has 27 keys, four knobs (`KNOB1..4`), the `SELECT` encoder and 14 butto
 | `SEL` | menu / lesson | Confirms the highlighted menu item; advances cards, confirms a multiple-choice answer, continues after feedback, returns to the menu from the result page. |
 | `KNOB1`–`KNOB4` | quiz | Each knob selects its option A–D directly (turning KNOB1 picks A, KNOB2 picks B, …); `SEL` confirms. |
 | `PLAY` | lesson | Replays the current demo or question sound. Unused in free play and menu. |
-| `OCT-` / `OCT+` | free play (and key questions where useful) | Shifts the keyboard octave down/up. |
+| `OCT-` / `OCT+` | free play | Shifts the keyboard octave down/up. |
 | `SAVE`, `FX`, `ARP`, etc. | everywhere | Unused (no patches, effects or arpeggiator in v1). |
 
 ## The screen
@@ -65,7 +65,7 @@ y 218 with the SAVED flash. The status line shows only the page label in the acc
 voice count or CPU meter. A full-screen redraw happens on page changes; within a page only changed pieces redraw.
 
 - **Boot:** splash from `splash.h` (~3 s) with the `EduFM-1` name and a short tagline, then the lesson menu.
-- **Lesson menu:** `EDUFM-1` title; the five lessons listed with a completion mark/score (`DONE 5/5` etc.) and
+- **Lesson menu:** `EDUFM-1` title; the five lessons listed with `DONE` once passed or `best/5` after an attempt, and
   `FREE PLAY` at the end; the highlighted row in the accent colour; status `LESSON MENU`; a short hold hint.
 - **Lesson intro cards:** lesson number/title and 1–3 short explanation cards (plain text, fit on screen); hint
   `SEL: NEXT   PLAY: HEAR IT`; status `LESSON 3/5 CARD`.

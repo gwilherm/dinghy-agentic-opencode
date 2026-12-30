@@ -46,7 +46,8 @@ Screen text limits: all lesson strings ASCII, `prompt`/`explain` and each card l
 - `apps/edufm1/tests/smoke.txt`, `lessons.txt`, `free.txt`, `audio.txt`, `persist1.txt`, `persist2.txt`, `splash.txt` — host scripts.
 - `apps/edufm1/tests/check.py` — runs the host scripts, checks logs/screens/WAV, returns non-zero on failure.
 
-No changes to `firmware/`, `firmware/lib/`, or `tests/` are planned.
+No changes to `firmware/`, `firmware/lib/`, or `tests/` are planned, except the minimal `tests/host.c` change that
+persists the settings sector through `DINGHY_FLASH` at `SETTINGS_AT` so settings survive a host power cycle.
 
 ## Steps
 
@@ -173,14 +174,14 @@ Change: create `apps/edufm1/lesson_data.h` containing only `static const` data u
 
 **Lesson 2 — title `"INTERVALS"`**
 - Card 1 lines: `"AN INTERVAL IS THE DISTANCE"`, `"BETWEEN TWO NOTES."`, `"COUNT THE STEPS, OR HEAR IT."`
-- Card 2 lines: `"P8 = TWELVE SEMITONES."`, `"P5 = SEVEN.  P4 = FIVE."`, `"M3 = FOUR.  m3 = THREE."`, `"PLAY: HEAR EACH ONE."`
+- Card 2 lines: `"P8 = TWELVE SEMITONES."`, `"P5 = SEVEN.  P4 = FIVE."`, `"MAJ3 = FOUR.  MIN3 = THREE."`, `"PLAY: HEAR EACH ONE."`
 - Intro audio: `60@0+250, 72@300+250, 60@900+250, 67@1200+250, 60@1800+250, 65@2100+250, 60@2700+250, 64@3000+250, 60@3600+250, 63@3900+250`.
 - Questions (all `LE_Q_CHOICE`, prompt `"WHICH INTERVAL?"`, audio is a pair `60@0+350, <second>@300+350`):
-  1. options `"P8","P5","P4","M3"`, answer 0, second `72`, explain `"C4 TO C5 IS AN OCTAVE."`
-  2. options `"P4","P5","P8","M3"`, answer 1, second `67`, explain `"C4 TO G4 IS A FIFTH."`
-  3. options `"M3","m3","P4","P5"`, answer 2, second `65`, explain `"C4 TO F4 IS A FOURTH."`
-  4. options `"m3","M3","P4","P5"`, answer 1, second `64`, explain `"C4 TO E4 IS A MAJOR 3RD."`
-  5. options `"M3","P4","m3","P5"`, answer 2, second `63`, explain `"C4 TO Eb4 IS A MINOR 3RD."`
+  1. options `"P8","P5","P4","MAJ3"`, answer 0, second `72`, explain `"C4 TO C5 IS AN OCTAVE."`
+  2. options `"P4","P5","P8","MAJ3"`, answer 1, second `67`, explain `"C4 TO G4 IS A FIFTH."`
+  3. options `"MAJ3","MIN3","P4","P5"`, answer 2, second `65`, explain `"C4 TO F4 IS A FOURTH."`
+  4. options `"MIN3","MAJ3","P4","P5"`, answer 1, second `64`, explain `"C4 TO E4 IS A MAJOR 3RD."`
+  5. options `"MAJ3","P4","MIN3","P5"`, answer 2, second `63`, explain `"C4 TO Eb4 IS A MINOR 3RD."`
 
 **Lesson 3 — title `"TRIADS"`**
 - Card 1 lines: `"A TRIAD IS THREE NOTES:"`, `"ROOT, THIRD, AND FIFTH."`, `"C E G IS C MAJOR."`, `"A C E IS A MINOR."`
@@ -226,8 +227,10 @@ Change in `apps/edufm1/edufm1.c`:
 - Panel keys in the main loop (for now, prefixed minimal): `base = 53` in lessons or `53 + 12 * oct` in free play; bit k of `fm1_in.notes` is MIDI `base + k`; on down `dsp_ring_put(1u<<16 | note<<8 | 100)`, on up `dsp_ring_put(note<<8)`.
 
 Command:
-create `apps/edufm1/tests/audio.txt`:
+create `apps/edufm1/tests/audio.txt` (enter `FREE PLAY` first; keys on the menu are silent):
 ```
+1 enc 0 5
+2 btn 3
 100 keys 0x10000
 700 keys 0
 1100 keys 0x4880
