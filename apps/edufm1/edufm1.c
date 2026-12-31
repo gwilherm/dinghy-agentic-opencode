@@ -34,11 +34,11 @@
 #define EDU_OCT_MAX 2
 #define SAVE_QUIET_MS 300u
 #define SAVE_RETRY_MS 1000u
-#define BLIP_N 4u
-#define BLIP_MS 200u
 #define EDU_SET_VERSION 2u
 #define EDU_N_LESSONS 10u
 #define EDU_N_LEVELS 3u
+#define BLIP_N 4u
+#define BLIP_MS 200u
 typedef struct { uint8_t ver, best[10], done[2]; int8_t oct; uint8_t pad; } edu_set_t;
 _Static_assert(sizeof(edu_set_t) == 15u, "edu_set_t must be 15 bytes");
 
@@ -427,7 +427,8 @@ static const char *const HELP_GLOBAL[] = {
     "SEL  SELECT / CONFIRM",
     "KNOB1-4  ANSWER A-D",
     "PLAY  REPLAY SOUND",
-    "OCT- OCT+  OCTAVE (FREE)",
+    "OCT- OCT+  LEVEL / OCTAVE",
+    "  IN MENU: SWITCH LEVEL",
     "KEYS  PLAY / FIND A NOTE",
     "SELECT KNOB  MOVE IN MENU",
     "",
@@ -440,6 +441,7 @@ static const char *const HELP_PAGE[] = {
     "CHOICE  KNOB1-4 + SEL",
     "FIND  PRESS THE KEY",
     "BUILD  HOLD THE NOTES",
+    "TOGGLE  KEYS + SEL",
     "PLAY  REPLAY SOUND",
     "HOME  MENU",
     "  HOLD HOME: THIS HELP"
@@ -550,11 +552,105 @@ static void draw_keyboard(int32_t y, uint32_t held_bits)
             cv_rect((int32_t)KEY_X[k], y, 10, 52, ((held_bits >> k) & 1u) ? UI_ACC : UI_DIM);
 }
 
-static void draw_menu_header(void)
+static uint32_t lesson_level_pos(uint8_t lesson, uint32_t *pos)
 {
+    uint32_t lv;
+    for (lv = 0; lv < EDU_BOOK.nlevels; lv++) {
+        const le_level_t *lev = &EDU_BOOK.levels[lv];
+        if (lesson >= lev->first && lesson < (uint32_t)lev->first + lev->count) {
+            if (pos) *pos = (uint32_t)lesson - lev->first;
+            return lv;
+        }
+    }
+    if (pos) *pos = 0;
+    return 0;
+}
+
+static void prog_fill_rows(const le_lesson_t *l, char rows[2][4][4])
+{
+    uint32_t i, g = 0, r, c, j;
+    for (r = 0; r < 2; r++)
+        for (c = 0; c < 4; c++) {
+            rows[r][c][0] = '?';
+            rows[r][c][1] = 0;
+            rows[r][c][2] = 0;
+            rows[r][c][3] = 0;
+        }
+    if (!l->intro_audio) return;
+    i = 0;
+    while (i < l->nintro && g < 8u) {
+        uint32_t start = l->intro_audio[i].start_ms;
+        uint32_t mask = 0;
+        const char *lab = "?";
+        char *dst = rows[g >> 2][g & 3u];
+        while (i < l->nintro && l->intro_audio[i].start_ms == start) {
+            mask |= 1u << (l->intro_audio[i].note % 12u);
+            i++;
+        }
+        if (mask == 0x091u) lab = "C";
+        else if (mask == 0x221u) lab = "F";
+        else if (mask == 0x884u) lab = "G";
+        else if (mask == 0x211u) lab = "Am";
+        j = 0;
+        while (lab[j] && j < 3u) { dst[j] = lab[j]; j++; }
+        dst[j] = 0;
+        g++;
+    }
+}
+
+static int32_t prog_active_group(const le_note_t *seq, uint8_t n, uint32_t elapsed_ms)
+{
+    uint32_t i, g = 0, start = 0, end = 0;
+    int have = 0;
+    if (!seq || !n) return -1;
+    for (i = 0; i < n; i++) {
+        if (!have || seq[i].start_ms != start) {
+            if (have) {
+                if (elapsed_ms >= start && elapsed_ms < end) return (int32_t)g;
+                g++;
+            }
+            start = seq[i].start_ms;
+            end = (uint32_t)seq[i].start_ms + seq[i].hold_ms;
+            have = 1;
+        } else {
+            uint32_t e = (uint32_t)seq[i].start_ms + seq[i].hold_ms;
+            if (e > end) end = e;
+        }
+    }
+    if (have && elapsed_ms >= start && elapsed_ms < end) return (int32_t)g;
+    return -1;
+}
+
+static void draw_prog_rows(const char rows[2][4][4], int32_t y0, int32_t hl_row,
+                           int32_t active_row, int32_t active_chord)
+{
+    int32_t r, i;
+    for (r = 0; r < 2; r++) {
+        int32_t y = y0 + r * 24;
+        int hl = r == hl_row;
+        const char *lab = r == 0 ? "P1" : "P2";
+        if (hl) cv_rect(2, y, 4, 18, UI_ACC);
+        cv_text(8, y + 2, &FONT_S, lab, hl ? UI_ACC : UI_TXT);
+        for (i = 0; i < 4; i++) {
+            int32_t x = 38 + i * 40;
+            int act = (r == active_row && i == active_chord);
+            const char *s = rows[r][i];
+            cv_rect(x, y, 36, 18, act ? UI_ACC : UI_DIM);
+            cv_text(x + (36 - text_w(&FONT_S, s)) / 2, y + 2, &FONT_S, s, C_BLACK);
+        }
+    }
+}
+
+static void draw_menu_header(uint32_t level, uint32_t nlevels)
+{
+    char r[16], *d;
     cv_begin(240, UI_KNOB_H, C_BLACK);
     cv_text(12, 6, &FONT_M, "EDUFM-1", UI_ACC);
-    cv_text(228 - text_w(&FONT_S, "THEORY & EAR"), 10, &FONT_S, "THEORY & EAR", UI_GRAY);
+    d = ui_cat(r, "LEVEL ");
+    d = ui_num(d, (int32_t)(level + 1u));
+    *d++ = '/';
+    ui_num(d, (int32_t)nlevels);
+    cv_text(228 - text_w(&FONT_S, r), 10, &FONT_S, r, UI_GRAY);
     cv_blit(0, 0);
 }
 
@@ -566,39 +662,50 @@ static void draw_free_header(const char *chord)
     cv_blit(0, 0);
 }
 
-typedef struct { uint8_t sel, done; const uint8_t *best; } menu_ctx_t;
-static const char *const MENU_NAMES[6] = {
-    "1 NOTES", "2 SCALE", "3 INTERVALS", "4 TRIADS", "5 PROGRESSIONS", "6 FREE PLAY"
-};
+typedef struct {
+    uint32_t level, sel, first, count;
+    const le_lesson_t *lessons;
+    const uint8_t *done, *best;
+} menu_ctx_t;
 
 static void menu_pic(const void *p)
 {
     const menu_ctx_t *c = p;
-    uint32_t i;
-    for (i = 0; i < 6u; i++) {
-        int32_t y = 4 + (int32_t)i * 21;
+    uint32_t i, rows = c->count + 1u;
+    for (i = 0; i < rows; i++) {
+        int32_t y = 2 + (int32_t)i * 18;
         uint16_t fg = i == c->sel ? C_BLACK : UI_TXT;
-        if (i == c->sel) cv_rect(6, y - 2, 228, 20, UI_ACC);
-        cv_text(12, y, &FONT_S, MENU_NAMES[i], fg);
-        if (i < 5u) {
+        char lab[28], *d = lab;
+        if (i == c->sel) cv_rect(6, y - 2, 228, 17, UI_ACC);
+        d = ui_num(d, (int32_t)(i + 1u));
+        *d++ = ' ';
+        if (i < c->count) ui_cat(d, c->lessons[c->first + i].title);
+        else ui_cat(d, "FREE PLAY");
+        cv_text(12, y, &FONT_S, lab, fg);
+        if (i < c->count) {
+            uint32_t gi = c->first + i;
             char r[8];
-            if (c->done & (1u << i)) ui_copy(r, "DONE", sizeof r);
-            else if (c->best[i]) {
-                char *d = ui_num(r, c->best[i]);
-                *d++ = '/';
-                *d++ = '5';
-                *d = 0;
+            if ((c->done[gi >> 3] >> (gi & 7u)) & 1u) ui_copy(r, "DONE", sizeof r);
+            else if (c->best[gi]) {
+                char *e = ui_num(r, c->best[gi]);
+                *e++ = '/';
+                e = ui_num(e, c->lessons[gi].nq);
+                *e = 0;
             } else r[0] = 0;
             if (r[0])
                 cv_text(228 - text_w(&FONT_S, r), y, &FONT_S, r, i == c->sel ? C_BLACK : UI_GRAY);
         }
     }
+    cv_text((240 - text_w(&FONT_S, "OCT- OCT+: LEVEL")) / 2, 116, &FONT_S,
+            "OCT- OCT+: LEVEL", UI_GRAY);
 }
 
 typedef struct {
     const le_lesson_t *l;
-    uint8_t state, card, q, wrong, score;
+    uint8_t state, card, q, wrong, score, nq, pass_mark;
     uint32_t held_bits;
+    char prog_rows[2][4][4];
+    int8_t prog_hl, prog_arow, prog_achord;
 } lesson_ctx_t;
 
 static void lesson_pic(const void *p)
@@ -607,39 +714,57 @@ static void lesson_pic(const void *p)
     if (c->state == LE_ST_CARD) {
         const le_card_t *cd = &c->l->cards[c->card];
         uint32_t i;
-        for (i = 0; i < cd->n; i++)
-            cv_text(12, 8 + (int32_t)i * 20, &FONT_S, cd->lines[i], UI_TXT);
+        if (c->l->flags & LE_LF_PROG) {
+            for (i = 0; i < cd->n; i++)
+                cv_text(12, 2 + (int32_t)i * 15, &FONT_S, cd->lines[i], UI_TXT);
+            draw_prog_rows(c->prog_rows, 64, -1, c->prog_arow, c->prog_achord);
+        } else {
+            for (i = 0; i < cd->n; i++)
+                cv_text(12, 8 + (int32_t)i * 20, &FONT_S, cd->lines[i], UI_TXT);
+        }
         cv_text((240 - text_w(&FONT_S, "SEL: NEXT   PLAY: HEAR IT")) / 2, 110, &FONT_S,
                 "SEL: NEXT   PLAY: HEAR IT", UI_GRAY);
     } else if (c->state == LE_ST_QUESTION || c->state == LE_ST_FEEDBACK) {
         const le_question_t *q = &c->l->qs[c->q];
-        int32_t prompt_y = q->kind == LE_Q_CHOICE ? 8 : 6;
-        cv_text((240 - text_w(&FONT_S, q->prompt)) / 2, prompt_y, &FONT_S, q->prompt, UI_TXT);
-        if (q->kind != LE_Q_CHOICE) draw_keyboard(54, c->held_bits);
-        if (c->state == LE_ST_FEEDBACK) {
-            if (q->kind == LE_Q_CHOICE) {
-                cv_text((240 - text_w(&FONT_M, "CORRECT")) / 2, 44, &FONT_M, "CORRECT", UI_ACC);
-                cv_text((240 - text_w(&FONT_S, q->explain)) / 2, 80, &FONT_S, q->explain, UI_TXT);
-            } else {
-                cv_text((240 - text_w(&FONT_S, "CORRECT")) / 2, 22, &FONT_S, "CORRECT", UI_ACC);
-                cv_text((240 - text_w(&FONT_S, q->explain)) / 2, 38, &FONT_S, q->explain, UI_TXT);
+        if (q->flags & LE_QF_PROG) {
+            cv_text((240 - text_w(&FONT_S, q->prompt)) / 2, 4, &FONT_S, q->prompt, UI_TXT);
+            draw_prog_rows(c->prog_rows, 24, c->prog_hl, c->prog_arow, c->prog_achord);
+            if (c->state == LE_ST_FEEDBACK) {
+                cv_text((240 - text_w(&FONT_S, "CORRECT")) / 2, 78, &FONT_S, "CORRECT", UI_ACC);
+                cv_text((240 - text_w(&FONT_S, q->explain)) / 2, 96, &FONT_S, q->explain, UI_TXT);
+            } else if (c->wrong) {
+                cv_text((240 - text_w(&FONT_S, "TRY AGAIN")) / 2, 78, &FONT_S, "TRY AGAIN", UI_WARN);
             }
-        } else if (c->wrong) {
-            if (q->kind == LE_Q_CHOICE)
-                cv_text((240 - text_w(&FONT_M, "TRY AGAIN")) / 2, 44, &FONT_M, "TRY AGAIN", UI_WARN);
-            else
-                cv_text((240 - text_w(&FONT_S, "TRY AGAIN")) / 2, 22, &FONT_S, "TRY AGAIN", UI_WARN);
+        } else {
+            int32_t prompt_y = q->kind == LE_Q_CHOICE ? 8 : 6;
+            cv_text((240 - text_w(&FONT_S, q->prompt)) / 2, prompt_y, &FONT_S, q->prompt, UI_TXT);
+            if (q->kind != LE_Q_CHOICE) draw_keyboard(54, c->held_bits);
+            if (c->state == LE_ST_FEEDBACK) {
+                if (q->kind == LE_Q_CHOICE) {
+                    cv_text((240 - text_w(&FONT_M, "CORRECT")) / 2, 44, &FONT_M, "CORRECT", UI_ACC);
+                    cv_text((240 - text_w(&FONT_S, q->explain)) / 2, 80, &FONT_S, q->explain, UI_TXT);
+                } else {
+                    cv_text((240 - text_w(&FONT_S, "CORRECT")) / 2, 22, &FONT_S, "CORRECT", UI_ACC);
+                    cv_text((240 - text_w(&FONT_S, q->explain)) / 2, 38, &FONT_S, q->explain, UI_TXT);
+                }
+            } else if (c->wrong) {
+                if (q->kind == LE_Q_CHOICE)
+                    cv_text((240 - text_w(&FONT_M, "TRY AGAIN")) / 2, 44, &FONT_M, "TRY AGAIN", UI_WARN);
+                else
+                    cv_text((240 - text_w(&FONT_S, "TRY AGAIN")) / 2, 22, &FONT_S, "TRY AGAIN", UI_WARN);
+            }
         }
     } else if (c->state == LE_ST_RESULT) {
         char sc[8], *d;
-        const char *verdict = c->score >= 4u ? "PASSED" : "KEEP PRACTISING";
-        const char *hint = c->score >= 4u ? "SEL: MENU" : "SEL: RETRY";
+        uint8_t pass = c->score >= c->pass_mark;
+        const char *verdict = pass ? "PASSED" : "KEEP PRACTISING";
+        const char *hint = pass ? "SEL: MENU" : "SEL: RETRY";
         d = ui_num(sc, c->score);
         *d++ = '/';
-        *d++ = '5';
+        d = ui_num(d, c->nq);
         *d = 0;
         cv_text((240 - text_w(&FONT_L, sc)) / 2, 8, &FONT_L, sc, UI_TXT);
-        cv_text((240 - text_w(&FONT_M, verdict)) / 2, 56, &FONT_M, verdict, c->score >= 4u ? UI_ACC : UI_WARN);
+        cv_text((240 - text_w(&FONT_M, verdict)) / 2, 56, &FONT_M, verdict, pass ? UI_ACC : UI_WARN);
         cv_text((240 - text_w(&FONT_S, hint)) / 2, 104, &FONT_S, hint, UI_GRAY);
     }
 }
@@ -671,7 +796,7 @@ static void edu_status(const char *left)
 
 static void app_main(void)
 {
-    uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, menu_sel = 0, help_ret = PG_MENU;
+    uint32_t prev_keys = 0, k, page = PG_MENU, last_page = ~0u, level = 0, menu_sel = 0, help_ret = PG_MENU;
     uint32_t drawn_top = ~0u, drawn_pic = ~0u, drawn_held = ~0u, g;
     uint8_t held_key[27], ext_held[128], held_note[128], free_dirty = 1, help_page = 0;
     int8_t oct = 0;
@@ -815,10 +940,11 @@ static void app_main(void)
 
         if (b & (1u << BTN_SEL)) {
             if (page == PG_MENU) {
-                if (menu_sel < 5u) {
+                const le_level_t *lv = &EDU_BOOK.levels[level];
+                if (menu_sel < lv->count) {
                     page = PG_LESSON;
                     wrong_shown = 0;
-                    le_start(&eng, (uint8_t)menu_sel);
+                    le_start(&eng, (uint8_t)(lv->first + menu_sel));
                     edu_handle_events();
                 } else page = PG_FREE;
             } else if (page == PG_LESSON) {
@@ -845,9 +971,10 @@ static void app_main(void)
         }
 
         if ((e = fm1_enc_take(ENC_SELECT)) != 0 && page == PG_MENU) {
+            uint32_t items = EDU_BOOK.levels[level].count + 1u;
             int32_t m = (int32_t)menu_sel + e;
-            m %= 6;
-            if (m < 0) m += 6;
+            m %= (int32_t)items;
+            if (m < 0) m += (int32_t)items;
             menu_sel = (uint32_t)m;
         }
         for (k = 0; k < 4u; k++) {
@@ -856,6 +983,23 @@ static void app_main(void)
                     le_knob(&eng, (uint8_t)k);
                     edu_handle_events();
                 }
+            }
+        }
+
+        if (page == PG_MENU) {
+            uint8_t changed_level = 0;
+            if ((b & (1u << BTN_OCT_DOWN)) && level > 0) {
+                level--;
+                changed_level = 1;
+            }
+            if ((b & (1u << BTN_OCT_UP)) && level + 1u < EDU_BOOK.nlevels) {
+                level++;
+                changed_level = 1;
+            }
+            if (changed_level) {
+                menu_sel = 0;
+                drawn_top = ~0u;
+                drawn_pic = ~0u;
             }
         }
 
@@ -960,9 +1104,10 @@ static void app_main(void)
         }
 
         if (page == PG_MENU) {
-            if (drawn_top != 1u) {
-                draw_menu_header();
-                drawn_top = 1u;
+            uint32_t hk = 0x40u | level;
+            if (drawn_top != hk) {
+                draw_menu_header(level, EDU_BOOK.nlevels);
+                drawn_top = hk;
             }
         } else if (page == PG_LESSON && (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) &&
                    eng.book->lessons[eng.lesson].qs[eng.q].kind == LE_Q_CHOICE) {
@@ -992,10 +1137,19 @@ static void app_main(void)
         }
 
         if (page == PG_MENU) {
-            uint32_t pk = menu_sel | ((uint32_t)set.done[0] << 4);
-            for (k = 0; k < 5u; k++) pk |= (uint32_t)set.best[k] << (9u + 3u * k);
+            const le_level_t *lv = &EDU_BOOK.levels[level];
+            uint32_t pk = level ^ (menu_sel << 2) ^ ((uint32_t)set.done[0] << 8) ^
+                          ((uint32_t)set.done[1] << 16);
+            for (k = 0; k < EDU_N_LESSONS; k++) pk = pk * 33u + (uint32_t)set.best[k] + k;
             if (pk != drawn_pic) {
-                menu_ctx_t c = { (uint8_t)menu_sel, set.done[0], set.best };
+                menu_ctx_t c;
+                c.level = level;
+                c.sel = menu_sel;
+                c.first = lv->first;
+                c.count = lv->count;
+                c.lessons = EDU_BOOK.lessons;
+                c.done = set.done;
+                c.best = set.best;
                 ui_pic(UI_Y_BODY, UI_BODY_H, menu_pic, &c);
                 drawn_pic = pk;
             }
@@ -1004,22 +1158,50 @@ static void app_main(void)
             const le_question_t *q = &l->qs[eng.q];
             uint32_t show_bits = held_bits;
             uint32_t kb = (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) && q->kind != LE_Q_CHOICE;
+            int32_t prog_hl = -1, prog_arow = -1, prog_achord = -1;
+            uint8_t prog_needed = 0;
+            if (eng.state == LE_ST_CARD && (l->flags & LE_LF_PROG)) {
+                int32_t pg = -1;
+                prog_needed = 1;
+                if (demo.playing && l->intro_audio && l->nintro && demo.seq == l->intro_audio)
+                    pg = prog_active_group(l->intro_audio, l->nintro, fm1_ms - demo.t0);
+                if (pg >= 0) { prog_arow = pg / 4; prog_achord = pg % 4; }
+            } else if ((eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) && (q->flags & LE_QF_PROG)) {
+                prog_needed = 1;
+                if (eng.state == LE_ST_FEEDBACK) {
+                    prog_hl = q->answer;
+                    if (demo.playing && q->audio && q->naudio && demo.seq == q->audio) {
+                        int32_t pg = prog_active_group(q->audio, q->naudio, fm1_ms - demo.t0);
+                        if (pg >= 0) { prog_arow = q->answer; prog_achord = pg; }
+                    }
+                }
+            }
             if (q->kind == LE_Q_TOGGLE && (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK))
                 show_bits = eng.key_mask;
-            uint32_t pk = (uint32_t)eng.state | ((uint32_t)eng.lesson << 4) | ((uint32_t)eng.card << 8) |
-                          ((uint32_t)eng.q << 12) | ((uint32_t)wrong_shown << 16) | ((uint32_t)eng.score << 17);
-            if (pk != drawn_pic || (kb && show_bits != drawn_held)) {
-                lesson_ctx_t c;
-                c.l = l;
-                c.state = eng.state;
-                c.card = eng.card;
-                c.q = eng.q;
-                c.wrong = wrong_shown;
-                c.score = eng.score;
-                c.held_bits = show_bits;
-                ui_pic(UI_Y_BODY, UI_BODY_H, lesson_pic, &c);
-                drawn_pic = pk;
-                if (kb) drawn_held = show_bits;
+            {
+                uint32_t pk = (uint32_t)eng.state | ((uint32_t)eng.lesson << 4) | ((uint32_t)eng.card << 8) |
+                              ((uint32_t)eng.q << 12) | ((uint32_t)wrong_shown << 16) | ((uint32_t)eng.score << 17) |
+                              ((uint32_t)(prog_hl + 1) << 20) | ((uint32_t)(prog_arow + 1) << 22) |
+                              ((uint32_t)(prog_achord + 1) << 24);
+                if (pk != drawn_pic || (kb && show_bits != drawn_held)) {
+                    lesson_ctx_t c = {0};
+                    c.l = l;
+                    c.state = eng.state;
+                    c.card = eng.card;
+                    c.q = eng.q;
+                    c.wrong = wrong_shown;
+                    c.score = eng.score;
+                    c.nq = l->nq;
+                    c.pass_mark = le_pass_mark(l);
+                    c.held_bits = show_bits;
+                    c.prog_hl = (int8_t)prog_hl;
+                    c.prog_arow = (int8_t)prog_arow;
+                    c.prog_achord = (int8_t)prog_achord;
+                    if (prog_needed) prog_fill_rows(l, c.prog_rows);
+                    ui_pic(UI_Y_BODY, UI_BODY_H, lesson_pic, &c);
+                    drawn_pic = pk;
+                    if (kb) drawn_held = show_bits;
+                }
             }
         } else if (page == PG_FREE) {
             if (drawn_pic != 3u) {
@@ -1036,14 +1218,22 @@ static void app_main(void)
             char left[24] = "", *d = left;
             if (page == PG_MENU) ui_cat(left, "LESSON MENU");
             else if (page == PG_LESSON) {
-                d = ui_cat(d, "LESSON ");
-                d = ui_num(d, (int32_t)(eng.lesson + 1u));
-                d = ui_cat(d, "/5 ");
-                if (eng.state == LE_ST_CARD) d = ui_cat(d, "CARD");
+                uint32_t pos = 0, lv = lesson_level_pos(eng.lesson, &pos);
+                const le_lesson_t *l = &eng.book->lessons[eng.lesson];
+                uint32_t n = EDU_BOOK.levels[lv].count;
+                *d++ = 'L';
+                d = ui_num(d, (int32_t)(lv + 1u));
+                *d++ = ' ';
+                d = ui_num(d, (int32_t)(pos + 1u));
+                *d++ = '/';
+                d = ui_num(d, (int32_t)n);
+                *d++ = ' ';
+                if (eng.state == LE_ST_CARD) ui_cat(d, "CARD");
                 else if (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) {
-                    d = ui_cat(d, "Q");
+                    *d++ = 'Q';
                     d = ui_num(d, (int32_t)(eng.q + 1u));
-                    ui_cat(d, "/5");
+                    *d++ = '/';
+                    ui_num(d, (int32_t)l->nq);
                 } else if (eng.state == LE_ST_RESULT) ui_cat(d, "DONE");
                 else ui_cat(d, "IDLE");
             } else if (page == PG_FREE) {

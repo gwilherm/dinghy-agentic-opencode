@@ -1,0 +1,10 @@
+100 shot menu-l1
+160 btn 1
+220 shot menu-l2
+280 btn 1
+340 shot menu-l3
+400 btn 0
+460 shot menu-l2-back
+520 btn 0
+580 shot menu-l1-back
+640 end
