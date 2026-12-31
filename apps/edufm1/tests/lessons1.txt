@@ -1,0 +1,172 @@
+# EduFM-1 v2: Level 1 lessons (Notes, Scales, Intervals, Triads, Progressions).
+100 shot l1-menu
+
+# NOTES: first attempt checks MIDI ignored and a wrong key, then HOME abort.
+120 btn 3
+200 btn 3
+300 btn 3
+400 midi 0x90 60 100
+440 midi 0x80 60 0
+500 keys 0x1
+560 shot l0-try
+600 keys 0
+700 btn 8
+
+# NOTES clean run, 5/5.
+800 btn 3
+900 btn 3
+1000 btn 3
+1100 keys 0x80
+1160 shot l0-ok
+1200 keys 0
+1300 btn 3
+1400 keys 0x800
+1460 keys 0
+1520 btn 3
+1620 keys 0x4000
+1680 keys 0
+1740 btn 3
+1840 keys 0x10000
+1900 keys 0
+1960 btn 3
+2060 keys 0x80000
+2120 keys 0
+2180 btn 3
+2240 shot l0-result
+2300 btn 3
+
+# SCALES: toggle a wrong key off, wrong partial submit keeps selection, then complete.
+3000 enc 0 1
+3060 btn 3
+3160 btn 3
+3260 btn 3
+5600 keys 0x80
+5640 keys 0
+5680 keys 0x100
+5720 keys 0
+5760 keys 0x100
+5800 keys 0
+5840 btn 3
+5880 shot scales-q-wrong
+5920 keys 0x000D5A00
+5960 keys 0
+6000 shot scales-q-selected
+6040 btn 3
+6080 shot scales-ok
+6200 btn 8
+
+# SCALES clean run, 5/5.
+6300 btn 3
+6400 btn 3
+6500 btn 3
+8800 keys 0x000D5A80
+8860 keys 0
+8920 btn 3
+8980 btn 3
+9040 keys 0x00006AD4
+9100 keys 0
+9160 btn 3
+9220 btn 3
+9280 keys 0x00001AB5
+9340 keys 0
+9400 btn 3
+9460 btn 3
+9520 keys 0x00356A00
+9580 keys 0
+9640 btn 3
+9700 btn 3
+9760 keys 0x0001AB50
+9820 keys 0
+9880 btn 3
+9940 btn 3
+10000 shot scales-result
+10100 btn 3
+
+# INTERVALS Level 1 find tasks, 5/5.
+10400 enc 0 1
+10460 btn 3
+10560 btn 3
+10660 btn 3
+10800 shot int1-q
+14800 keys 0x4000
+14860 keys 0
+14920 btn 3
+15000 keys 0x400
+15060 keys 0
+15120 btn 3
+15200 keys 0x80000
+15260 keys 0
+15320 btn 3
+15400 keys 0x800
+15460 keys 0
+15520 btn 3
+15600 keys 0x1000
+15660 keys 0
+15720 btn 3
+15780 shot int1-result
+15880 btn 3
+
+# TRIADS: first attempt checks an outside key on the C major build, then HOME abort.
+16000 enc 0 1
+16060 btn 3
+16160 btn 3
+16260 btn 3
+16360 btn 3
+16420 btn 3
+16500 enc 3 1
+16560 btn 3
+16620 btn 3
+16700 enc 3 1
+16760 btn 3
+16820 btn 3
+16900 keys 0x200
+16960 shot triads-build-wrong
+17000 keys 0
+17060 keys 0x4880
+17120 shot triads-build-ok
+17180 keys 0
+17240 btn 8
+
+# TRIADS clean run, 5/5.
+17340 btn 3
+17440 btn 3
+17540 btn 3
+17640 btn 3
+17700 btn 3
+17780 enc 3 1
+17840 btn 3
+17900 btn 3
+17980 enc 3 1
+18040 btn 3
+18100 btn 3
+18200 keys 0x80
+18260 keys 0x880
+18320 keys 0x4880
+18380 keys 0
+18440 btn 3
+18540 keys 0x10
+18600 keys 0x90
+18660 keys 0x890
+18720 keys 0
+18780 btn 3
+18840 shot triads-result
+18940 btn 3
+
+# PROGRESSIONS: two questions, 2/2 pass; card, static quiz, feedback and result shots.
+19100 enc 0 1
+19160 btn 3
+19850 shot prog-card
+19920 btn 3
+20450 btn 3
+20600 shot prog-q
+21200 btn 3
+21800 shot prog-feedback
+22000 btn 3
+22060 shot prog-q1
+22500 enc 3 1
+22600 btn 3
+22660 shot prog-feedback2
+23100 btn 3
+23160 shot prog-result
+23260 btn 3
+24000 end

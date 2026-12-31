@@ -1,0 +1,8 @@
+# EduFM-1 v2: toggle blip sounds about 200 ms and does not sustain while held.
+100 enc 0 1
+160 btn 3
+220 btn 3
+280 btn 3
+2900 keys 0x80
+3800 keys 0
+4200 end

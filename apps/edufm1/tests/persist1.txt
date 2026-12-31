@@ -1,5 +1,7 @@
-# EduFM-1 plan step 7: save lesson progress and octave, then power-cycle (run 1).
+# EduFM-1 v2: save lesson progress across all three levels and free-play octave (run 1).
 100 shot menu
+
+# Level 1, NOTES: finish 5/5.
 160 btn 3
 220 btn 3
 280 btn 3
@@ -18,10 +20,70 @@
 1060 keys 0x80000
 1120 keys 0
 1180 btn 3
-1240 shot result
+1240 shot result-l1
 1300 btn 3
-1900 enc 0 5
-1960 btn 3
-2020 btn 1
-2080 btn 8
-2300 end
+
+# Level 2, MINOR SCALE: 5 toggle questions.
+1400 btn 1
+1460 enc 0 1
+1520 btn 3
+1580 btn 3
+1640 btn 3
+1700 keys 0x00015AD0
+1760 keys 0
+1820 btn 3
+1880 btn 3
+1940 keys 0x00AD6800
+2000 keys 0
+2060 btn 3
+2120 btn 3
+2180 keys 0x002B5A00
+2240 keys 0
+2300 btn 3
+2360 btn 3
+2420 keys 0x000056B4
+2480 keys 0
+2540 btn 3
+2600 btn 3
+2660 keys 0x000AD680
+2720 keys 0
+2780 btn 3
+2840 btn 3
+2900 shot result-l2
+2960 btn 3
+
+# Level 3, MODES: 5 toggle questions.
+3040 btn 1
+3100 btn 3
+3160 btn 3
+3220 btn 3
+3280 btn 3
+3340 keys 0x002D5A00
+3400 keys 0
+3460 btn 3
+3520 btn 3
+3580 keys 0x00AD5800
+3640 keys 0
+3700 btn 3
+3760 btn 3
+3820 keys 0x01AD5000
+3880 keys 0
+3940 btn 3
+4000 btn 3
+4060 keys 0x05AD4000
+4120 keys 0
+4180 btn 3
+4240 btn 3
+4300 keys 0x00015AD0
+4360 keys 0
+4420 btn 3
+4480 btn 3
+4540 shot result-l3
+4600 btn 3
+
+# FREE PLAY: shift octave up and leave with HOME so it saves.
+4700 enc 0 2
+4760 btn 3
+4820 btn 1
+4900 btn 8
+5600 end

@@ -1,0 +1,94 @@
+# EduFM-1 v2: Level 2 lessons (Notes by Ear, Minor Scale, Intervals ear).
+100 btn 1
+
+# NOTES BY EAR: PLAY replay, wrong key + TRY AGAIN, then HOME abort.
+160 btn 3
+260 btn 3
+360 btn 3
+1200 btn 12
+1300 shot ear-q
+1900 keys 0x80
+1960 shot ear-try
+2000 keys 0
+2060 btn 8
+
+# NOTES BY EAR clean run, 5/5.
+2200 btn 3
+2300 btn 3
+2400 btn 3
+3000 keys 0x4000
+3060 keys 0
+3120 btn 3
+3720 keys 0x1000
+3780 keys 0
+3840 btn 3
+4440 keys 0x100000
+4500 keys 0
+4560 btn 3
+5160 keys 0x200
+5220 keys 0
+5280 btn 3
+5880 keys 0x10000
+5940 keys 0
+6000 btn 3
+6060 shot ear-result
+6160 btn 3
+
+# MINOR SCALE toggle tasks, 5/5.
+6500 enc 0 1
+6560 btn 3
+6660 btn 3
+6760 btn 3
+7000 shot minor-q
+9100 keys 0x00015AD0
+9160 keys 0
+9220 btn 3
+9280 btn 3
+9340 keys 0x00AD6800
+9400 keys 0
+9460 btn 3
+9520 btn 3
+9580 keys 0x002B5A00
+9640 keys 0
+9700 btn 3
+9760 btn 3
+9820 keys 0x000056B4
+9880 keys 0
+9940 btn 3
+10000 btn 3
+10060 keys 0x000AD680
+10120 keys 0
+10180 btn 3
+10240 btn 3
+10300 shot minor-result
+10400 btn 3
+
+# INTERVALS Level 2: wrong choice + HOME abort, then clean 5/5.
+10700 enc 0 1
+10760 btn 3
+10860 btn 3
+10960 btn 3
+11300 enc 3 1
+11360 btn 3
+11420 shot int2-try
+11500 btn 8
+11600 btn 3
+11700 btn 3
+11800 btn 3
+12200 shot int2-q
+12500 btn 3
+12560 btn 3
+13200 enc 3 1
+13260 btn 3
+13320 btn 3
+14000 btn 3
+14060 btn 3
+14700 enc 3 1
+14760 btn 3
+14820 btn 3
+15460 enc 3 1
+15520 btn 3
+15580 btn 3
+15640 shot int2-result
+15740 btn 3
+16200 end

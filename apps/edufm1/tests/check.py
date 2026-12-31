@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Host checks for EduFM-1: engine/data checks, host scripts, audio and persistence (stdlib only)."""
+"""Host checks for EduFM-1 v2: engine/data checks, host scripts, audio, blips and persistence (stdlib only)."""
 import os
 import re
 import struct
@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[3]
 HOST = ROOT / "build" / "host"
 PREFIX = HOST / "edufm1"
 FLASH = PREFIX.with_suffix(".flash")
+SETTINGS_AT = 0xFC000  # FM-1 (default board) settings sector
+
+LOAD_DEFAULT = "EDU load best 0 0 0 0 0 0 0 0 0 0 done 00 00 oct 0"
 
 
 class CheckFail(Exception):
@@ -57,6 +60,24 @@ def shot_exists(name):
         need(f.read(8) == b"\x89PNG\r\n\x1a\n", f"{p} is not a PNG")
 
 
+def check_shots(names):
+    for name in names:
+        shot_exists(name)
+
+
+def read_wav_left():
+    wav = PREFIX.with_suffix(".wav")
+    need(wav.is_file(), f"missing WAV {wav}")
+    with wave.open(str(wav), "rb") as w:
+        need(w.getnchannels() == 2, "audio: expected stereo")
+        need(w.getsampwidth() == 2, "audio: expected 16-bit samples")
+        need(w.getframerate() == 44100, "audio: expected 44100 Hz")
+        n = w.getnframes()
+        raw = w.readframes(n)
+    vals = struct.unpack("<%dh" % (len(raw) // 2), raw)
+    return vals[0::2], vals[1::2]
+
+
 def check_engine():
     out_bin = HOST / "edufm1-engine-check"
     HOST.mkdir(parents=True, exist_ok=True)
@@ -88,25 +109,17 @@ def check_engine_data():
 def check_smoke():
     out = run_host("smoke.txt")
     lines = lines_of(out)
-    need("EDU load best 0 0 0 0 0 done 00 oct 0" in lines, "smoke: initial load log missing")
+    need(LOAD_DEFAULT in lines, "smoke: initial load log missing")
     shot_exists("boot")
 
 
 def check_audio():
-    run_host("audio.txt")
-    wav = PREFIX.with_suffix(".wav")
-    need(wav.is_file(), f"missing WAV {wav}")
-    with wave.open(str(wav), "rb") as w:
-        need(w.getnchannels() == 2, "audio: expected stereo")
-        need(w.getsampwidth() == 2, "audio: expected 16-bit samples")
-        need(w.getframerate() == 44100, "audio: expected 44100 Hz")
-        n = w.getnframes()
-        raw = w.readframes(n)
+    out = run_host("audio.txt")
+    need(LOAD_DEFAULT in lines_of(out), "audio: initial load log missing")
+    left, right = read_wav_left()
+    n = len(left)
+    need(len(right) == n, "audio: channel length mismatch")
     need(n > 44100 * 2400 // 1000, f"audio: WAV too short ({n} frames)")
-    vals = struct.unpack("<%dh" % (len(raw) // 2), raw)
-    left = vals[0::2]
-    right = vals[1::2]
-    need(len(left) == n and len(right) == n, "audio: channel length mismatch")
     peak = max(max(left), -min(left), max(right), -min(right))
     need(peak > 1000, f"audio: too quiet (peak {peak})")
     need(peak < 32000, f"audio: clips (peak {peak})")
@@ -134,36 +147,83 @@ def check_audio():
     need(seg_peak(2200, 2490) <= 20, "audio: not silent after final release")
 
 
-def check_lessons():
-    script = (ROOT / "apps/edufm1/tests/lessons.txt").read_text()
-    need(re.search(r"(?m)^\d+\s+btn\s+12\s*$", script), "lessons.txt: no PLAY replay (btn 12)")
-    need(re.search(r"(?m)^\d+\s+midi\s+", script), "lessons.txt: no MIDI ignored-in-lesson event")
-    out = run_host("lessons.txt")
+def check_menu():
+    out = run_host("menu.txt")
+    need(LOAD_DEFAULT in lines_of(out), "menu: initial load log missing")
+    names = ("menu-l1", "menu-l2", "menu-l3", "menu-l2-back", "menu-l1-back")
+    check_shots(names)
+    seen = {(HOST / f"edufm1-{n}.png").read_bytes() for n in ("menu-l1", "menu-l2", "menu-l3")}
+    need(len(seen) == 3, "menu: the three level pages look identical")
+
+
+def expected_wrong_lines(lines):
+    return [ln for ln in lines if re.match(r"^EDU lesson \d+ q \d+ wrong$", ln)]
+
+
+def check_lessons1():
+    out = run_host("lessons1.txt")
     lines = lines_of(out)
-    need("EDU load best 0 0 0 0 0 done 00 oct 0" in lines, "lessons: initial load log missing")
-    for i in range(5):
-        need(f"EDU lesson {i} done score 5 pass 1" in lines,
-             f"lessons: lesson {i} pass line missing")
-    need("EDU lesson 0 q 0 wrong" in lines, "lessons: wrong key line missing")
-    need("EDU lesson 2 q 0 wrong" in lines, "lessons: wrong choice line missing")
-    wrongs = [ln for ln in lines if ln.startswith("EDU lesson ") and ln.endswith(" wrong")]
-    need(len(wrongs) == 2, f"lessons: expected 2 wrong lines, got {wrongs}")
-    # MIDI note C4 (the right answer) arrived before the wrong panel key: it must not answer q0.
+    need(LOAD_DEFAULT in lines, "lessons1: initial load log missing")
+    for i, score in ((0, 5), (1, 5), (2, 5), (3, 5), (4, 2)):
+        need(f"EDU lesson {i} done score {score} pass 1" in lines,
+             f"lessons1: lesson {i} done line missing")
+    need(expected_wrong_lines(lines) == [
+        "EDU lesson 0 q 0 wrong",
+        "EDU lesson 1 q 0 wrong",
+        "EDU lesson 3 q 3 wrong",
+    ], f"lessons1: unexpected wrong lines: {expected_wrong_lines(lines)}")
     events = [ln for ln in lines if ln.startswith("EDU lesson ")]
     need(events[:3] == [
         "EDU lesson 0 q 0 started",
         "EDU lesson 0 q 0 wrong",
         "EDU lesson 0 q 0 started",
-    ], f"lessons: MIDI note answered q0 unexpectedly: {events[:4]}")
-    for name in ("menu", "l1-try", "l1-card", "l1-q", "l1-ok", "l1-done",
-                 "l3-wrong", "l3-q", "l4-build", "l4-partial", "l4-ok",
-                 "l5-q", "l5-done", "menu-done"):
-        shot_exists(name)
+    ], f"lessons1: MIDI note answered q0 unexpectedly: {events[:4]}")
+    prog_starts = [ln for ln in lines if ln.startswith("EDU lesson 4 q ") and ln.endswith(" started")]
+    need(prog_starts == [
+        "EDU lesson 4 q 0 started",
+        "EDU lesson 4 q 1 started",
+    ], f"lessons1: progressions question count wrong: {prog_starts}")
+    check_shots((
+        "l1-menu", "l0-try", "l0-ok", "l0-result",
+        "scales-q-wrong", "scales-q-selected", "scales-ok", "scales-result",
+        "int1-q", "int1-result",
+        "triads-build-wrong", "triads-build-ok", "triads-result",
+        "prog-card", "prog-q", "prog-feedback", "prog-q1", "prog-feedback2", "prog-result",
+    ))
+
+
+def check_lessons2():
+    out = run_host("lessons2.txt")
+    lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "lessons2: initial load log missing")
+    for i in (5, 6, 7):
+        need(f"EDU lesson {i} done score 5 pass 1" in lines,
+             f"lessons2: lesson {i} done line missing")
+    need(expected_wrong_lines(lines) == [
+        "EDU lesson 5 q 0 wrong",
+        "EDU lesson 7 q 0 wrong",
+    ], f"lessons2: unexpected wrong lines: {expected_wrong_lines(lines)}")
+    check_shots(("ear-q", "ear-try", "ear-result", "minor-q", "minor-result",
+                 "int2-try", "int2-q", "int2-result"))
+
+
+def check_lessons3():
+    out = run_host("lessons3.txt")
+    lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "lessons3: initial load log missing")
+    for i in (8, 9):
+        need(f"EDU lesson {i} done score 5 pass 1" in lines,
+             f"lessons3: lesson {i} done line missing")
+    need(expected_wrong_lines(lines) == ["EDU lesson 9 q 0 wrong"],
+         f"lessons3: unexpected wrong lines: {expected_wrong_lines(lines)}")
+    check_shots(("l3-menu", "modes-card0", "modes-card1", "modes-card2", "modes-q",
+                 "modes-fb", "modes-result", "int3-card", "int3-try", "int3-result"))
 
 
 def check_free():
     out = run_host("free.txt")
     lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "free: initial load log missing")
     expected = [
         "EDU free notes C  E  G chord C MAJOR",
         "EDU free notes A  C  E chord A MINOR",
@@ -172,7 +232,7 @@ def check_free():
         "EDU free notes C chord ---",
         "EDU free notes C  C#  D chord ---",
         "EDU free notes E  G chord ---",
-        "EDU save best 0 0 0 0 0 done 00 oct 1 rc 0",
+        "EDU save best 0 0 0 0 0 0 0 0 0 0 done 00 00 oct 1 rc 0",
     ]
     for line in expected:
         need(line in lines, f"free: missing log line {line!r}")
@@ -184,9 +244,51 @@ def check_free():
          "free: MIDI note-off/held-keys log lines missing")
     need(lines.count("EDU free notes --- chord ---") >= 5,
          "free: expected held-note release lines around octave shifts")
-    for name in ("empty", "c-major", "a-minor", "c-major-inv", "a-minor-inv",
-                 "single", "no-chord", "midi-c-major", "oct-down-shift", "oct-up", "home"):
-        shot_exists(name)
+    check_shots(("empty", "c-major", "a-minor", "c-major-inv", "a-minor-inv",
+                 "single", "no-chord", "midi-c-major", "oct-down-shift", "oct-up", "home"))
+
+
+def check_blips():
+    out = run_host("blips.txt")
+    lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "blips: initial load log missing")
+    need("EDU lesson 1 q 0 started" in lines, "blips: SCALES question did not start")
+    left, _ = read_wav_left()
+    fs = 44100
+
+    def seg_peak(t0_ms, t1_ms):
+        a = max(0, int(fs * t0_ms / 1000))
+        b = min(len(left), int(fs * t1_ms / 1000))
+        need(b > a, f"blips: empty segment {t0_ms}-{t1_ms} ms")
+        s = left[a:b]
+        return max(max(s), -min(s))
+
+    need(seg_peak(2900, 3150) > 1000, "blips: no signal at toggle-on")
+    need(seg_peak(3500, 3900) <= 100, "blips: key held sustained past the 200 ms blip")
+    need(seg_peak(4000, 4200) <= 100, "blips: not silent after the blip")
+
+
+def check_help():
+    out = run_host("help.txt")
+    need(LOAD_DEFAULT in lines_of(out), "help: initial load log missing")
+    check_shots(("menu", "help-global", "help-lesson", "back-lesson", "menu-after",
+                 "help-free-global", "help-free", "back-free", "menu-end"))
+
+
+def check_splash():
+    out = run_host("splash.txt", {"DINGHY_SPLASH": "1"})
+    lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "splash: initial load log missing")
+    check_shots(("splash", "after-splash"))
+
+
+def write_v1_flash(path):
+    img = bytearray(b"\xff" * (1 << 20))
+    # host store header at SETTINGS_AT: used=1, length=9; v1 payload ver=1, best[5], done, oct, pad
+    img[SETTINGS_AT:SETTINGS_AT + 4] = bytes([1, 9, 0, 0])
+    payload = bytes([1, 5, 5, 5, 5, 5, 0x1F, 2, 0])
+    img[SETTINGS_AT + 4:SETTINGS_AT + 4 + len(payload)] = payload
+    path.write_bytes(img)
 
 
 def check_persist():
@@ -195,33 +297,31 @@ def check_persist():
     env = {"DINGHY_FLASH": "build/host/edufm1.flash"}
     out1 = run_host("persist1.txt", env)
     lines1 = lines_of(out1)
-    need("EDU save best 5 0 0 0 0 done 01 oct 0 rc 0" in lines1,
-         "persist1: lesson progress save line missing")
-    need("EDU save best 5 0 0 0 0 done 01 oct 1 rc 0" in lines1,
-         "persist1: octave save line missing")
+    need(LOAD_DEFAULT in lines1, "persist1: initial load log missing")
+    for i in (0, 6, 8):
+        need(f"EDU lesson {i} done score 5 pass 1" in lines1,
+             f"persist1: lesson {i} done line missing")
+    final_save = "EDU save best 5 0 0 0 0 0 5 0 5 0 done 41 01 oct 1 rc 0"
+    need(final_save in lines1, "persist1: final progress save line missing")
     need(FLASH.is_file() and FLASH.stat().st_size > 0, "persist1: flash image not written")
-    shot_exists("result")
+    raw = FLASH.read_bytes()
+    need(len(raw) == (1 << 20), "persist1: flash image is not 1 MiB")
+    need(raw[SETTINGS_AT] == 1, "persist1: settings record not marked used")
+    rec_len = raw[SETTINGS_AT + 1] | (raw[SETTINGS_AT + 2] << 8) | (raw[SETTINGS_AT + 3] << 16)
+    need(rec_len == 15, f"persist1: saved record length is {rec_len}, expected 15")
+    need(raw[SETTINGS_AT + 4] == 2, "persist1: saved record version is not 2")
+    check_shots(("menu", "result-l1", "result-l2", "result-l3"))
+
     out2 = run_host("persist2.txt", env)
     lines2 = lines_of(out2)
-    need("EDU load best 5 0 0 0 0 done 01 oct 1" in lines2,
-         "persist2: saved settings were not loaded after power cycle")
-    shot_exists("menu-loaded")
-    shot_exists("free-loaded")
+    loaded = "EDU load best 5 0 0 0 0 0 5 0 5 0 done 41 01 oct 1"
+    need(loaded in lines2, "persist2: saved settings were not loaded after power cycle")
+    check_shots(("menu-loaded", "menu-l2-loaded", "menu-l3-loaded", "free-loaded"))
 
-
-def check_help():
-    run_host("help.txt")
-    for name in ("menu", "help-global", "help-lesson", "back-lesson", "menu-after",
-                 "help-free-global", "help-free", "back-free", "menu-end"):
-        shot_exists(name)
-
-
-def check_splash():
-    out = run_host("splash.txt", {"DINGHY_SPLASH": "1"})
-    lines = lines_of(out)
-    need("EDU load best 0 0 0 0 0 done 00 oct 0" in lines, "splash: initial load log missing")
-    for name in ("splash", "after-splash"):
-        shot_exists(name)
+    v1 = PREFIX.with_suffix(".v1flash")
+    write_v1_flash(v1)
+    out3 = run_host("smoke.txt", {"DINGHY_FLASH": "build/host/edufm1.v1flash"})
+    need(LOAD_DEFAULT in lines_of(out3), "persist: v1 settings record was not ignored")
 
 
 CHECKS = [
@@ -229,8 +329,12 @@ CHECKS = [
     ("engine_data_check", check_engine_data),
     ("smoke", check_smoke),
     ("audio", check_audio),
-    ("lessons", check_lessons),
+    ("menu", check_menu),
+    ("lessons1", check_lessons1),
+    ("lessons2", check_lessons2),
+    ("lessons3", check_lessons3),
     ("free", check_free),
+    ("blips", check_blips),
     ("help", check_help),
     ("splash", check_splash),
     ("persist", check_persist),
