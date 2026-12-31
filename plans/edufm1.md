@@ -280,7 +280,7 @@ Lesson-by-lesson exact content (`@` = MIDI note @ start_ms + hold_ms; all `le_no
 
 Update `apps/edufm1/tests/engine_data_check.c` to assert:
 - `EDU_BOOK.n == 10`, `EDU_BOOK.nlevels == 3`; level ranges contiguous, cover 0..9, each level has 1..5 lessons;
-  lesson titles <=12 and unique.
+  lesson titles <=12 (the three `INTERVALS` lessons intentionally share a title across levels).
 - Every lesson has 1..4 cards, each 1..4 lines of <=28 chars; `nq` 1..5; exact expected `nq` per lesson:
   `[5,5,5,5,2,5,5,5,5,5]`; for every question prompt/explain <=28, `nopt` 2..4 for CHOICE with `answer < nopt`
   and each option <=5, `FIND` target 53..79, `BUILD` has exactly 3 pitch-class bits in `pcs` within 0xFFF,
