@@ -36,9 +36,11 @@
 #define SAVE_RETRY_MS 1000u
 #define BLIP_N 4u
 #define BLIP_MS 200u
-#define EDU_SET_VERSION 1u
-typedef struct { uint8_t ver, best[5], done; int8_t oct; uint8_t pad; } edu_set_t;
-_Static_assert(sizeof(edu_set_t) == 9u, "edu_set_t must be 9 bytes");
+#define EDU_SET_VERSION 2u
+#define EDU_N_LESSONS 10u
+#define EDU_N_LEVELS 3u
+typedef struct { uint8_t ver, best[10], done[2]; int8_t oct; uint8_t pad; } edu_set_t;
+_Static_assert(sizeof(edu_set_t) == 15u, "edu_set_t must be 15 bytes");
 
 /* ---- voices (ISR) */
 typedef struct { uint32_t ph1, ph2, age; dsp_env_t env; dsp_svf_t f; uint8_t note, gate; } voice_t;
@@ -322,12 +324,19 @@ static void edu_set_zero(edu_set_t *s)
     for (i = 0; i < sizeof *s; i++) p[i] = 0;
 }
 
+static uint8_t edu_set_done_bit(const edu_set_t *s, uint32_t i)
+{
+    return (uint8_t)((s->done[i >> 3] >> (i & 7u)) & 1u);
+}
+
 static void edu_set_done(edu_set_t *s)
 {
     uint32_t i;
-    s->done = 0;
-    for (i = 0; i < 5u; i++)
-        if (s->best[i] >= 4u) s->done |= (uint8_t)(1u << i);
+    s->done[0] = 0;
+    s->done[1] = 0;
+    for (i = 0; i < EDU_N_LESSONS && i < EDU_BOOK.n; i++)
+        if (s->best[i] >= le_pass_mark(&EDU_BOOK.lessons[i]))
+            s->done[i >> 3] |= (uint8_t)(1u << (i & 7u));
 }
 
 static void edu_set_load(edu_set_t *s)
@@ -338,21 +347,22 @@ static void edu_set_load(edu_set_t *s)
     edu_set_zero(s);
     s->ver = EDU_SET_VERSION;
     edu_set_zero(&t);
-    ok = settings_load(&t, sizeof t) == 0;
+    ok = settings_load((uint8_t *)&t, sizeof t) == 0;
     if (ok && t.ver != EDU_SET_VERSION) ok = 0;
     if (ok && (t.oct < EDU_OCT_MIN || t.oct > EDU_OCT_MAX)) ok = 0;
     if (ok)
-        for (i = 0; i < 5u; i++)
-            if (t.best[i] > 5u) ok = 0;
+        for (i = 0; i < EDU_N_LESSONS && i < EDU_BOOK.n; i++)
+            if (t.best[i] > EDU_BOOK.lessons[i].nq) ok = 0;
     if (ok) {
         *s = t;
         s->ver = EDU_SET_VERSION;
         s->pad = 0;
         edu_set_done(s);
     }
-    EDU_LOG("EDU load best %u %u %u %u %u done %02X oct %d\n",
+    EDU_LOG("EDU load best %u %u %u %u %u %u %u %u %u %u done %02X %02X oct %d\n",
             s->best[0], s->best[1], s->best[2], s->best[3], s->best[4],
-            (uint32_t)s->done, (int32_t)s->oct);
+            s->best[5], s->best[6], s->best[7], s->best[8], s->best[9],
+            (uint32_t)s->done[0], (uint32_t)s->done[1], (int32_t)s->oct);
 }
 
 static int edu_set_save(edu_set_t *s)
@@ -362,9 +372,10 @@ static int edu_set_save(edu_set_t *s)
     s->ver = EDU_SET_VERSION;
     s->pad = 0;
     rc = settings_save(s, sizeof *s);
-    EDU_LOG("EDU save best %u %u %u %u %u done %02X oct %d rc %d\n",
+    EDU_LOG("EDU save best %u %u %u %u %u %u %u %u %u %u done %02X %02X oct %d rc %d\n",
             s->best[0], s->best[1], s->best[2], s->best[3], s->best[4],
-            (uint32_t)s->done, (int32_t)s->oct, rc);
+            s->best[5], s->best[6], s->best[7], s->best[8], s->best[9],
+            (uint32_t)s->done[0], (uint32_t)s->done[1], (int32_t)s->oct, rc);
     return rc;
 }
 
@@ -391,17 +402,18 @@ static void edu_handle_events(void)
     }
     if (e & LE_EV_LESSON_DONE) {
         uint8_t changed = 0;
+        uint8_t pass = eng.score >= le_pass_mark(&eng.book->lessons[eng.lesson]) ? 1u : 0u;
         if (eng.score > set.best[eng.lesson]) {
             set.best[eng.lesson] = eng.score;
             changed = 1;
         }
-        if (eng.score >= 4u && !(set.done & (uint8_t)(1u << eng.lesson))) {
-            set.done |= (uint8_t)(1u << eng.lesson);
+        if (pass && !edu_set_done_bit(&set, eng.lesson)) {
+            set.done[eng.lesson >> 3] |= (uint8_t)(1u << (eng.lesson & 7u));
             changed = 1;
         }
         if (changed) save_pending = 1;
         blip_cancel();
-        EDU_LOG("EDU lesson %u done score %u pass %u\n", eng.lesson, eng.score, eng.score >= 4u);
+        EDU_LOG("EDU lesson %u done score %u pass %u\n", eng.lesson, eng.score, (uint32_t)pass);
     }
 }
 
@@ -980,10 +992,10 @@ static void app_main(void)
         }
 
         if (page == PG_MENU) {
-            uint32_t pk = menu_sel | ((uint32_t)set.done << 4);
+            uint32_t pk = menu_sel | ((uint32_t)set.done[0] << 4);
             for (k = 0; k < 5u; k++) pk |= (uint32_t)set.best[k] << (9u + 3u * k);
             if (pk != drawn_pic) {
-                menu_ctx_t c = { (uint8_t)menu_sel, set.done, set.best };
+                menu_ctx_t c = { (uint8_t)menu_sel, set.done[0], set.best };
                 ui_pic(UI_Y_BODY, UI_BODY_H, menu_pic, &c);
                 drawn_pic = pk;
             }
