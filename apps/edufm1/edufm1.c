@@ -34,6 +34,8 @@
 #define EDU_OCT_MAX 2
 #define SAVE_QUIET_MS 300u
 #define SAVE_RETRY_MS 1000u
+#define BLIP_N 4u
+#define BLIP_MS 200u
 #define EDU_SET_VERSION 1u
 typedef struct { uint8_t ver, best[5], done; int8_t oct; uint8_t pad; } edu_set_t;
 _Static_assert(sizeof(edu_set_t) == 9u, "edu_set_t must be 9 bytes");
@@ -161,10 +163,10 @@ static void app_audio(int32_t *out, uint32_t n)
     DSP_CPU_END(t0, dsp_cpu_now, dsp_cpu_max);
 }
 
-/* ---- demo scheduler (main loop) */
+/* ---- demo scheduler and toggle blips (main loop) */
 typedef struct {
     const le_note_t *seq;
-    uint8_t n, next, playing;
+    uint8_t n, next, playing, leds;
     uint32_t t0;
     uint16_t off_ms[24];
     uint8_t off_note[24], n_off;
@@ -181,9 +183,10 @@ static void demo_cancel(void)
     demo.seq = 0;
     demo.n = 0;
     demo.next = 0;
+    demo.leds = 0;
 }
 
-static void demo_start(const le_note_t *s, uint8_t n)
+static void demo_start(const le_note_t *s, uint8_t n, uint8_t leds)
 {
     demo_cancel();
     demo.seq = s;
@@ -191,6 +194,7 @@ static void demo_start(const le_note_t *s, uint8_t n)
     demo.next = 0;
     demo.t0 = fm1_ms;
     demo.playing = n > 0 ? 1u : 0u;
+    demo.leds = leds ? 1u : 0u;
 }
 
 static void demo_step(void)
@@ -220,6 +224,89 @@ static void demo_step(void)
         }
     }
     if (demo.next >= demo.n && demo.n_off == 0) demo.playing = 0;
+}
+
+static uint32_t demo_led_bits(void)
+{
+    uint32_t mask = 0;
+    uint8_t i;
+    if (!demo.playing || !demo.leds) return 0;
+    for (i = 0; i < demo.n_off; i++) {
+        uint8_t note = demo.off_note[i];
+        if (note >= 53u && note <= 79u) mask |= 1u << (note - 53u);
+    }
+    return mask;
+}
+
+typedef struct { uint8_t note, active; uint32_t off_ms; } blip_t;
+static blip_t blips[BLIP_N];
+
+static void blip_stop(uint8_t note)
+{
+    uint8_t i;
+    for (i = 0; i < BLIP_N; i++)
+        if (blips[i].active && blips[i].note == note) {
+            note_emit_off(note);
+            blips[i].active = 0;
+        }
+}
+
+static void blip_start(uint8_t note)
+{
+    uint8_t i, slot = 0, found = 0;
+    uint32_t best = 0xFFFFFFFFu;
+    for (i = 0; i < BLIP_N; i++)
+        if (blips[i].active && blips[i].note == note) {
+            note_emit_off(note);
+            blips[i].active = 0;
+        }
+    for (i = 0; i < BLIP_N; i++) {
+        if (!blips[i].active) {
+            slot = i;
+            found = 1;
+            break;
+        }
+        if (blips[i].off_ms < best) {
+            best = blips[i].off_ms;
+            slot = i;
+        }
+    }
+    if (!found && blips[slot].active) note_emit_off(blips[slot].note);
+    if (note_emit(1u << 16 | (uint32_t)note << 8 | 100u)) {
+        blips[slot].note = note;
+        blips[slot].off_ms = fm1_ms + BLIP_MS;
+        blips[slot].active = 1;
+    } else {
+        blips[slot].active = 0;
+    }
+}
+
+static void blip_step(void)
+{
+    uint8_t i;
+    for (i = 0; i < BLIP_N; i++)
+        if (blips[i].active && (int32_t)(fm1_ms - blips[i].off_ms) >= 0) {
+            note_emit_off(blips[i].note);
+            blips[i].active = 0;
+        }
+}
+
+static void blip_cancel(void)
+{
+    uint8_t i;
+    for (i = 0; i < BLIP_N; i++)
+        if (blips[i].active) {
+            note_emit_off(blips[i].note);
+            blips[i].active = 0;
+        }
+}
+
+static int blip_any(void)
+{
+    uint8_t i;
+    for (i = 0; i < BLIP_N; i++)
+        if (blips[i].active) return 1;
+    return 0;
 }
 
 /* ---- lesson state and settings (main loop) */
@@ -287,10 +374,12 @@ static void edu_handle_events(void)
     if (!e) return;
     if (e & LE_EV_QUESTION_STARTED) {
         wrong_shown = 0;
+        blip_cancel();
         EDU_LOG("EDU lesson %u q %u started\n", eng.lesson, eng.q);
-        if ((e & LE_EV_PLAY_DEMO) && eng.audio && eng.naudio) demo_start(eng.audio, eng.naudio);
+        if ((e & LE_EV_PLAY_DEMO) && eng.audio && eng.naudio)
+            demo_start(eng.audio, eng.naudio, eng.audio_leds);
     } else if (e & LE_EV_PLAY_DEMO) {
-        demo_start(eng.audio, eng.naudio);
+        demo_start(eng.audio, eng.naudio, eng.audio_leds);
     }
     if (e & LE_EV_ANSWER_CORRECT) {
         wrong_shown = 0;
@@ -311,6 +400,7 @@ static void edu_handle_events(void)
             changed = 1;
         }
         if (changed) save_pending = 1;
+        blip_cancel();
         EDU_LOG("EDU lesson %u done score %u pass %u\n", eng.lesson, eng.score, eng.score >= 4u);
     }
 }
@@ -594,6 +684,7 @@ static void app_main(void)
     for (;;) {
         uint32_t keys, down, up, b, rel, base, held_bits = 0;
         uint8_t st, d1, d2;
+        int toggle_q = 0;
         ev_flush();
         pending_offs_flush();
         platform_poll();
@@ -602,38 +693,55 @@ static void app_main(void)
         up = prev_keys & ~keys;
         prev_keys = keys;
         base = (uint32_t)(53 + 12 * (page == PG_FREE ? (int32_t)oct : 0));
+        if (page == PG_LESSON && eng.state == LE_ST_QUESTION) {
+            const le_lesson_t *tl = &eng.book->lessons[eng.lesson];
+            if (eng.q < tl->nq && tl->qs[eng.q].kind == LE_Q_TOGGLE) toggle_q = 1;
+        }
         for (k = 0; k < 27u; k++) {
             if ((down >> k) & 1u) {
                 uint8_t note = (uint8_t)(base + k);
-                held_key[k] = 0;
-                if (page == PG_FREE) {
-                    held_key[k] = note;
-                    if (!held_note[note])
-                        note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
-                    held_note[note] = 1;
-                    free_dirty = 1;
-                } else if (page == PG_LESSON) {
-                    held_key[k] = note;
-                    note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
+                if (toggle_q) {
+                    uint8_t was = (uint8_t)((eng.key_mask >> (note - 53u)) & 1u);
                     le_key(&eng, note, 1u);
                     edu_handle_events();
+                    uint8_t now = (uint8_t)((eng.key_mask >> (note - 53u)) & 1u);
+                    if (!was && now) blip_start(note);
+                    else if (was && !now) blip_stop(note);
+                } else {
+                    held_key[k] = 0;
+                    if (page == PG_FREE) {
+                        held_key[k] = note;
+                        if (!held_note[note])
+                            note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
+                        held_note[note] = 1;
+                        free_dirty = 1;
+                    } else if (page == PG_LESSON) {
+                        held_key[k] = note;
+                        note_emit(1u << 16 | (uint32_t)note << 8 | 100u);
+                        le_key(&eng, note, 1u);
+                        edu_handle_events();
+                    }
                 }
             }
-            if (((up >> k) & 1u) && held_key[k]) {
-                uint8_t note = held_key[k];
-                held_key[k] = 0;
-                if (page == PG_FREE) {
-                    if (!ext_held[note]) {
+            if ((up >> k) & 1u) {
+                if (held_key[k]) {
+                    uint8_t note = held_key[k];
+                    held_key[k] = 0;
+                    if (page == PG_FREE) {
+                        if (!ext_held[note]) {
+                            note_emit_off(note);
+                            held_note[note] = 0;
+                        }
+                        free_dirty = 1;
+                    } else if (page == PG_LESSON) {
                         note_emit_off(note);
-                        held_note[note] = 0;
+                        le_key(&eng, note, 0);
+                        edu_handle_events();
+                    } else {
+                        note_emit_off(note);
                     }
-                    free_dirty = 1;
-                } else if (page == PG_LESSON) {
-                    note_emit_off(note);
-                    le_key(&eng, note, 0);
-                    edu_handle_events();
-                } else {
-                    note_emit_off(note);
+                } else if (toggle_q) {
+                    le_key(&eng, (uint8_t)(base + k), 0u);
                 }
             }
             if (held_key[k]) held_bits |= 1u << k;
@@ -673,6 +781,7 @@ static void app_main(void)
                     if (oct_dirty) { set.oct = oct; save_pending = 1; }
                 } else if (page == PG_LESSON) {
                     lesson_release_all(held_key);
+                    blip_cancel();
                 }
                 if (page == PG_LESSON || page == PG_FREE) demo_cancel();
                 page = PG_MENU;
@@ -685,6 +794,7 @@ static void app_main(void)
                 if (oct_dirty) { set.oct = oct; save_pending = 1; }
             } else if (page == PG_LESSON) {
                 lesson_release_all(held_key);
+                blip_cancel();
             }
             if (page == PG_LESSON || page == PG_FREE) demo_cancel();
             help_page = 0;
@@ -708,6 +818,7 @@ static void app_main(void)
                     if (eng.state == LE_ST_IDLE) {
                         lesson_release_all(held_key);
                         demo_cancel();
+                        blip_cancel();
                         page = PG_MENU;
                     }
                 }
@@ -755,8 +866,10 @@ static void app_main(void)
         }
 
         demo_step();
+        blip_step();
 
-        if (save_pending && !demo.playing && demo.n_off == 0 && ev_pending_head == ev_pending_tail &&
+        if (save_pending && !demo.playing && demo.n_off == 0 && !blip_any() &&
+            ev_pending_head == ev_pending_tail &&
             !off_pending_any() && !held_bits && !ext_held_any(ext_held) &&
             fm1_ms - last_note_ms >= SAVE_QUIET_MS &&
             (!save_retry_wait || fm1_ms - last_save_fail_ms >= SAVE_RETRY_MS)) {
@@ -772,12 +885,24 @@ static void app_main(void)
             }
         }
 
-        for (k = 0; k < 27u; k++) fm1_led_key(KEY_LED(k), held_key[k] != 0);
+        {
+            uint32_t demo_bits = demo_led_bits();
+            uint32_t toggle_bits = 0;
+            if (page == PG_LESSON && (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK)) {
+                const le_question_t *tq = &eng.book->lessons[eng.lesson].qs[eng.q];
+                if (tq->kind == LE_Q_TOGGLE) toggle_bits = eng.key_mask;
+            }
+            for (k = 0; k < 27u; k++) {
+                int on = held_key[k] != 0 || (((demo_bits | toggle_bits) >> k) & 1u) != 0;
+                fm1_led_key(KEY_LED(k), on);
+            }
+        }
         fm1_led_key(BTN_PLAY, demo.playing != 0);
         fm1_led_key(BTN_OCT_DOWN, page == PG_FREE && oct < 0);
         fm1_led_key(BTN_OCT_UP, page == PG_FREE && oct > 0);
 
         if (page != last_page) {
+            blip_cancel();
             lcd_fill(0, 0, 240, 240, C_BLACK);
             last_page = page;
             drawn_top = ~0u;
@@ -865,10 +990,13 @@ static void app_main(void)
         } else if (page == PG_LESSON) {
             const le_lesson_t *l = &eng.book->lessons[eng.lesson];
             const le_question_t *q = &l->qs[eng.q];
+            uint32_t show_bits = held_bits;
+            uint32_t kb = (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) && q->kind != LE_Q_CHOICE;
+            if (q->kind == LE_Q_TOGGLE && (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK))
+                show_bits = eng.key_mask;
             uint32_t pk = (uint32_t)eng.state | ((uint32_t)eng.lesson << 4) | ((uint32_t)eng.card << 8) |
                           ((uint32_t)eng.q << 12) | ((uint32_t)wrong_shown << 16) | ((uint32_t)eng.score << 17);
-            uint32_t kb = (eng.state == LE_ST_QUESTION || eng.state == LE_ST_FEEDBACK) && q->kind != LE_Q_CHOICE;
-            if (pk != drawn_pic || (kb && held_bits != drawn_held)) {
+            if (pk != drawn_pic || (kb && show_bits != drawn_held)) {
                 lesson_ctx_t c;
                 c.l = l;
                 c.state = eng.state;
@@ -876,10 +1004,10 @@ static void app_main(void)
                 c.q = eng.q;
                 c.wrong = wrong_shown;
                 c.score = eng.score;
-                c.held_bits = held_bits;
+                c.held_bits = show_bits;
                 ui_pic(UI_Y_BODY, UI_BODY_H, lesson_pic, &c);
                 drawn_pic = pk;
-                if (kb) drawn_held = held_bits;
+                if (kb) drawn_held = show_bits;
             }
         } else if (page == PG_FREE) {
             if (drawn_pic != 3u) {
