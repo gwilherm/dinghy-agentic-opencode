@@ -1,0 +1,6 @@
+# EduFM-1: advancing to a no-audio question cancels the card demo and its key LEDs.
+100 enc 0 1
+160 btn 3
+220 btn 3
+280 btn 3
+800 end

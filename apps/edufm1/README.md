@@ -40,7 +40,8 @@ tools/install_fw.sh build/edufm1.fwsc                           # onto the conne
 ```
 
 `check.py` runs the engine/data checks, `smoke`, `audio` (WAV pitch/peak/silence), `menu` (three level pages),
-`lessons1`/`lessons2`/`lessons3` (all ten lessons and wrong-answer paths), `free`, `blips` (200 ms toggle blip), `help`,
-`splash`, and the two-run `persist1`/`persist2` power-cycle test including a version-1 record ignored check
+`lessons1`/`lessons2`/`lessons3` (all ten lessons and wrong-answer paths), `free`, `blips` (200 ms toggle blip),
+`demo_off` (demo LEDs stop when a no-audio question starts), `help`, `splash`, and the two-run `persist1`/`persist2`
+power-cycle test including a version-1 record ignored check
 (`DINGHY_FLASH=build/host/edufm1.flash`). Host runs write `build/host/edufm1.wav` and screenshots as
 `build/host/edufm1-*.png`.

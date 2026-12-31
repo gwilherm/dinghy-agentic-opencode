@@ -29,7 +29,8 @@ def need(cond, msg):
 
 def clean_shots():
     HOST.mkdir(parents=True, exist_ok=True)
-    for p in list(HOST.glob("edufm1-*.ppm")) + list(HOST.glob("edufm1-*.png")):
+    for p in (list(HOST.glob("edufm1-*.ppm")) + list(HOST.glob("edufm1-*.png")) +
+              list(HOST.glob("edufm1-*-log.txt"))):
         p.unlink()
 
 
@@ -268,6 +269,33 @@ def check_blips():
     need(seg_peak(4000, 4200) <= 100, "blips: not silent after the blip")
 
 
+def check_demo_off():
+    out = run_host("demo_off.txt")
+    lines = lines_of(out)
+    need(LOAD_DEFAULT in lines, "demo_off: initial load log missing")
+    need("EDU lesson 1 q 0 started" in lines, "demo_off: toggle question did not start")
+    log = HOST / "edufm1-log.txt"
+    env = os.environ.copy()
+    env["APP"] = "edufm1"
+    r = subprocess.run(
+        [str(PREFIX), str(PREFIX), str(ROOT / "apps" / "edufm1" / "tests" / "demo_off.txt"), "20"],
+        cwd=ROOT, env=env, text=True, capture_output=True,
+    )
+    need(r.returncode == 0, f"demo_off: film run failed: {r.stderr[-1000:]}")
+    need(log.is_file(), "demo_off: film log missing")
+    rows = []
+    for line in log.read_text().splitlines():
+        p = line.split()
+        if len(p) >= 4:
+            rows.append((int(p[0]), int(p[2]), int(p[3])))  # ms, key LEDs, button LEDs
+    need(any(180 <= ms <= 260 and keys != 0 for ms, keys, _ in rows),
+         "demo_off: card demo did not light key LEDs before the question")
+    after = [(ms, keys, btns) for ms, keys, btns in rows if 300 <= ms <= 700]
+    need(after, "demo_off: no film rows after the question started")
+    need(all(keys == 0 and (btns & (1 << 12)) == 0 for _, keys, btns in after),
+         f"demo_off: stale demo LEDs after question start: {after}")
+
+
 def check_help():
     out = run_host("help.txt")
     need(LOAD_DEFAULT in lines_of(out), "help: initial load log missing")
@@ -335,6 +363,7 @@ CHECKS = [
     ("lessons3", check_lessons3),
     ("free", check_free),
     ("blips", check_blips),
+    ("demo_off", check_demo_off),
     ("help", check_help),
     ("splash", check_splash),
     ("persist", check_persist),

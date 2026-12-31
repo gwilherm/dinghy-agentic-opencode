@@ -209,7 +209,7 @@ static void demo_step(void)
         const le_note_t *nt = &demo.seq[demo.next];
         if (!note_emit(1u << 16 | (uint32_t)nt->note << 8 | 100u)) break;
         demo.next++;
-        if (demo.n_off < 24u) {
+        if (demo.n_off < 24u) {                 /* n <= 24 and engine_data_check enforce this bound */
             demo.off_note[demo.n_off] = nt->note;
             demo.off_ms[demo.n_off] = (uint16_t)(nt->start_ms + nt->hold_ms);
             demo.n_off++;
@@ -386,6 +386,7 @@ static void edu_handle_events(void)
     if (e & LE_EV_QUESTION_STARTED) {
         wrong_shown = 0;
         blip_cancel();
+        demo_cancel();
         EDU_LOG("EDU lesson %u q %u started\n", eng.lesson, eng.q);
         if ((e & LE_EV_PLAY_DEMO) && eng.audio && eng.naudio)
             demo_start(eng.audio, eng.naudio, eng.audio_leds);
@@ -413,6 +414,7 @@ static void edu_handle_events(void)
         }
         if (changed) save_pending = 1;
         blip_cancel();
+        demo_cancel();
         EDU_LOG("EDU lesson %u done score %u pass %u\n", eng.lesson, eng.score, (uint32_t)pass);
     }
 }
