@@ -44,6 +44,8 @@ FM-1, using the skills in `.opencode/skills` and handing work to the agents in `
 - Outward-facing steps wait for an explicit yes: pushing, a public repository, a release, the hub, a website.
 - Each POC gets its own `FM-1_` identity in `apps/<poc>/app.json` (placeholder `FM-1_998` until it is released; check the
   hub catalogue before a release: `tools/README.md`).
+- **Work step by step by default.** When a request could mean several steps or is ambiguous, ask for confirmation before acting.
+  For example, if a plan has multiple steps and the user says “Begin implementation”, confirm whether they mean Step 1 first.
 
 ## Commands
 
